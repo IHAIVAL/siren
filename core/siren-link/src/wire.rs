@@ -14,6 +14,10 @@
 //!  - `watch` "I am your remote now" (on), or no longer: the device playing sends `state` to its watchers.
 //!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, and `vol`, how loud that device
 //!    is, once they are known.
+//!    When its queue has more songs than a `take` or a `state` names, that says with `more` which queue it is (`q`), how
+//!    many songs it has (`n`) and where the first one named stands in it (`at`).
+//!  - `q`     "songs of your queue `q`, please": `count` from the `from`-th on.
+//!  - `qs`    those, each with its place in the order as picked (`ord`); none: that queue is not known any more.
 //!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
 //!    And `volume` (0 to 100), to a device that says its own in its `state`.
 //!    And `yield`, of a device that lost this one and went on with its song, or that plays another by the time this one has
@@ -57,9 +61,13 @@ pub const GAVE: &str = "gave";
 pub const NO_GIVE: &str = "nogive";
 pub const ACCT: &str = "acct";
 pub const ACCT_DONE: &str = "acctdone";
+pub const ASK: &str = "q";
+pub const SONGS: &str = "qs";
 
-/// Most songs a session carries: the playing one and those around it.
+/// Most songs a session carries on its way, and a piece of its queue: the playing one and those around it.
 pub const MAX_SONGS: usize = 200;
+/// A queue said to have more songs than this is none.
+const QUEUE_MAX: usize = 1_000_000;
 /// Songs after the playing one a `state` carries (이어서 재생 on the remote).
 pub const STATE_NEXT: usize = 50;
 
@@ -152,6 +160,88 @@ impl Owner {
     }
 }
 
+/// The whole queue a session's songs are a part of.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Whole {
+    /// Another one for other songs, and for the same ones in another order.
+    pub q: String,
+    /// How many songs it has.
+    pub n: usize,
+    /// Where the first of the session's songs stands in it.
+    pub at: usize,
+}
+
+impl Whole {
+    fn json(&self) -> Value {
+        Object::new()
+            .put("q", &*self.q)
+            .put("n", self.n as i64)
+            .put("at", self.at as i64)
+            .into()
+    }
+
+    fn read(o: &Value) -> Option<Self> {
+        let q = take(&o.text("q"), 32).to_owned();
+        let of = |name: &str| o.get(name).and_then(place);
+        let w = Self {
+            q,
+            n: of("n")?,
+            at: of("at")?,
+        };
+        Some(w).filter(|w| !w.q.is_empty() && w.at <= w.n && w.n <= QUEUE_MAX)
+    }
+}
+
+/// A song of a queue, where it plays in it and where it was picked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Placed {
+    pub plays: usize,
+    pub picked: usize,
+    pub song: Song,
+}
+
+/// Some songs of the queue `q`, in a row.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Piece {
+    pub q: String,
+    pub from: usize,
+    pub songs: Vec<Placed>,
+}
+
+impl Piece {
+    pub fn json(&self) -> Object {
+        let picked: Vec<usize> = self.songs.iter().map(|s| s.picked).collect();
+        let is_so = self.songs.iter().all(|s| s.picked == s.plays);
+        Object::new()
+            .put("q", &*self.q)
+            .put("from", self.from as i64)
+            .put(
+                "songs",
+                Value::Array(self.songs.iter().map(|s| s.song.json()).collect()),
+            )
+            .put_if(!is_so, "ord", places(&picked))
+    }
+
+    pub fn read(o: &Value) -> Option<Self> {
+        let from = o.get("from").and_then(place).filter(|f| *f <= QUEUE_MAX)?;
+        let rows = o.array("songs")?;
+        let ord = o.array("ord").filter(|l| l.len() == rows.len()).unwrap_or_default();
+        let placed = |(i, v): (usize, &Value)| {
+            let plays = from + i;
+            Some(Placed {
+                plays,
+                picked: ord.get(i).and_then(place).unwrap_or(plays),
+                song: Song::read(v)?,
+            })
+        };
+        Some(Self {
+            q: take(&o.text("q"), 32).to_owned(),
+            from,
+            songs: rows.iter().take(MAX_SONGS).enumerate().filter_map(placed).collect(),
+        })
+    }
+}
+
 /// A playback any Siren can start again: whose queue it is, where it plays from, its songs and the playing one, the time.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Session {
@@ -165,8 +255,11 @@ pub struct Session {
     /// Never empty.
     pub songs: Vec<Song>,
     pub index: usize,
-    /// Of each song its place in the order they were picked in, when they play in another one and that is known; else empty.
+    /// Of each song its place in the whole queue as that was picked, when they play in another order and it is known; else
+    /// empty.
     pub picked: Vec<usize>,
+    /// None: they are all there are, as far as is known.
+    pub whole: Option<Whole>,
     pub position_ms: i64,
     pub playing: bool,
     pub shuffle: bool,
@@ -189,6 +282,31 @@ pub struct Session {
 const LONGEST: i64 = 6 * 3_600_000;
 
 impl Session {
+    /// The same without its songs.
+    pub(crate) fn bare(&self) -> Self {
+        Self {
+            owner: self.owner,
+            kind: self.kind.clone(),
+            name: self.name.clone(),
+            place: self.place.clone(),
+            art: self.art.clone(),
+            playlist: self.playlist.clone(),
+            songs: Vec::new(),
+            index: 0,
+            picked: Vec::new(),
+            whole: self.whole.clone(),
+            position_ms: self.position_ms,
+            playing: self.playing,
+            shuffle: self.shuffle,
+            repeat: self.repeat.clone(),
+            at_ms: self.at_ms,
+            radio: self.radio,
+            device: self.device.clone(),
+            quality: self.quality.clone(),
+            volume: self.volume,
+        }
+    }
+
     pub fn current(&self) -> &Song {
         &self.songs[self.index]
     }
@@ -232,6 +350,11 @@ impl Session {
         }
     }
 
+    /// Its queue, when that has songs the session does not name.
+    pub fn more(&self) -> Option<&Whole> {
+        self.whole.as_ref().filter(|w| w.n > self.songs.len())
+    }
+
     pub fn json(&self) -> Value {
         Object::new()
             .put("owner", self.owner.name())
@@ -243,6 +366,7 @@ impl Session {
             .put("songs", Value::Array(self.songs.iter().map(Song::json).collect()))
             .put("index", self.index as i64)
             .put_if(!self.picked.is_empty(), "ord", places(&self.picked))
+            .put_some("more", self.more().map(Whole::json))
             .put("pos", self.position_ms)
             .put("playing", self.playing)
             .put("shuffle", self.shuffle)
@@ -279,6 +403,7 @@ impl Session {
             // (a song this version can't read is not there: the others keep their places)
             index: at.partition_point(|i| *i < index).min(last),
             picked: picked.unwrap_or_default(),
+            whole: o.child("more").and_then(Whole::read),
             position_ms: o.long("pos", 0).max(0),
             playing: o.bool("playing", false),
             shuffle: o.bool("shuffle", false),

@@ -341,6 +341,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             is LinkNote.HandFailed -> app.getString(R.string.link_hand_failed, n.name)
             LinkNote.NothingPlayable -> app.getString(R.string.link_nothing_playable)
             is LinkNote.Missing -> app.getString(R.string.link_songs_missing, n.songs.toInt())
+            is LinkNote.Cut -> app.getString(R.string.link_queue_cut, n.kept.toInt(), n.total.toInt())
             is LinkNote.Lost -> app.getString(R.string.link_lost, n.name)
             is LinkNote.CameBack -> app.getString(R.string.link_came_back, n.name)
             is LinkNote.NotThere -> app.getString(R.string.link_not_there, n.name)

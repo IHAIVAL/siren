@@ -2,16 +2,17 @@
 //! clock of the test's) or over real sockets on this machine.
 
 use siren_link::here::{Here, Play, Press, Queue};
-use siren_link::hub::Way;
+use siren_link::hub::{Heard, Hub, Out, Way};
 use siren_link::lane::{Lender, Lent, Trouble, What};
 use siren_link::link::{
     About, GOT_MS, IDLE_MS, Kept, LENT_MS, Link, MOVE_MS, NO_WORD_MS, Note, Pairing, Parcel, ParcelState, Passing,
     QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, UNSURE_MS,
 };
 use siren_link::net::Carrier;
+use siren_link::seal::Seal;
 use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Thing, Timing};
-use siren_link::wire::{Peer, Song, Sounds};
-use siren_link::{link, same_file};
+use siren_link::wire::{Peer, Session, Song, Sounds};
+use siren_link::{code, link, same_file};
 use siren_play::host::Far;
 use siren_play::song::PhoneSong;
 use siren_play::spotify;
@@ -45,6 +46,8 @@ struct World {
     /// What every device announces, for the ones that look: service, name, port.
     announced: Mutex<Vec<(Service, String, u16)>>,
     devices: Mutex<Vec<Weak<Device>>>,
+    /// The frames that went out, when a test wants to read them.
+    kept: Mutex<Option<Vec<Vec<u8>>>>,
 }
 
 struct Device {
@@ -66,6 +69,8 @@ struct Device {
     spotify_says: AtomicBool,
     /// Its own Spotify player is what plays there, and what that gets its song in.
     on_spotify: AtomicBool,
+    /// Where the songs of a queue that came stand in the whole one.
+    stands: Mutex<Vec<Stand>>,
     spotify_quality: Mutex<Option<Quality>>,
     spotify_volume: AtomicI64,
     /// How loud it is itself.
@@ -248,6 +253,25 @@ impl Shell for Of {
     }
 }
 
+/// `songs` in the order they were picked in, which stand there.
+fn by_pick<T: Clone>(songs: &[T], stands: &[Stand]) -> Vec<T> {
+    let mut l: Vec<_> = stands.iter().zip(songs).collect();
+    l.sort_by_key(|(s, _)| s.picked);
+    l.into_iter().map(|(_, s)| s.clone()).collect()
+}
+
+/// `queue`, whose songs stand at `all`, with `more` of them; `index` stays on its song.
+fn widened<T>(queue: Vec<T>, index: &mut usize, more: Vec<T>, all: &mut Vec<Stand>, stands: Vec<Stand>) -> Vec<T> {
+    let on = all[*index].plays;
+    let songs = queue.into_iter().chain(more);
+    let mut l: Vec<(Stand, T)> = all.drain(..).chain(stands).zip(songs).collect();
+    l.sort_by_key(|(s, _)| s.plays);
+    *index = l.iter().position(|(s, _)| s.plays == on).unwrap();
+    let (stands, songs) = l.into_iter().unzip();
+    *all = stands;
+    songs
+}
+
 impl Here for Of {
     fn press(&self, b: Press) {
         let d = self.get();
@@ -277,13 +301,11 @@ impl Here for Of {
             } => {
                 d.note(format!("phone {}/{} {title:?}", index, list.len()));
                 let queue: Arc<Vec<_>> = Arc::new(list.iter().cloned().map(Arc::new).collect());
-                let mut picked = (*queue).clone();
-                if let Some(o) = order {
-                    d.store.update(|s| s.shuffle = o.shuffle);
-                    let mut by_pick: Vec<_> = o.stands.iter().zip(&*queue).collect();
-                    by_pick.sort_by_key(|(stand, _)| stand.picked);
-                    picked = by_pick.into_iter().map(|(_, s)| s.clone()).collect();
+                if let Some(on) = order.shuffle {
+                    d.store.update(|s| s.shuffle = on);
                 }
+                d.stands.lock().unwrap().clone_from(&order.stands);
+                let picked = by_pick(&queue, &order.stands);
                 *d.queue.lock().unwrap() = Queue::Phone {
                     queue,
                     index: *index as usize,
@@ -316,7 +338,9 @@ impl Here for Of {
             } => {
                 let ids: Vec<&str> = songs.iter().map(|e| &*e.id).collect();
                 d.note(format!("list {:?} {} {ids:?} from {index} at {ms}", at.kind, at.name));
-                d.store.update(|s| (s.context, s.shuffle) = (at.clone(), order.shuffle));
+                d.store
+                    .update(|s| (s.context, s.shuffle) = (at.clone(), order.shuffle == Some(true)));
+                d.stands.lock().unwrap().clone_from(&order.stands);
                 *d.queue.lock().unwrap() = Queue::Shared {
                     queue: songs.clone(),
                     index: *index as usize,
@@ -350,7 +374,35 @@ impl Here for Of {
             }
         }
     }
-    fn more(&self, _: More, _: Vec<Stand>) {}
+    fn more(&self, songs: More, stands: Vec<Stand>) {
+        let d = self.get();
+        let n = stands.len();
+        d.note(format!("more {n}"));
+        let mut all = d.stands.lock().unwrap();
+        match (&mut *d.queue.lock().unwrap(), songs) {
+            (
+                Queue::Phone {
+                    queue, index, picked, ..
+                },
+                More::Songs(l),
+            ) => {
+                let l = l.into_iter().map(Arc::new).collect();
+                let l = widened((**queue).clone(), index, l, &mut all, stands);
+                *picked = Arc::new(by_pick(&l, &all));
+                *queue = Arc::new(l);
+            }
+            (
+                Queue::Shared {
+                    queue, index, picked, ..
+                },
+                More::Entries(l),
+            ) => {
+                *queue = widened(std::mem::take(queue), index, l, &mut all, stands);
+                *picked = all.iter().map(|s| s.picked).collect();
+            }
+            (q, l) => panic!("{l:?} for {q:?}"),
+        }
+    }
     fn empty(&self) {
         let d = self.get();
         d.note("empty".into());
@@ -382,6 +434,9 @@ impl Carrier for Of {
             .find(|(w, _)| *w == way)
             .map(|(_, d)| d.clone());
         if let Some(to) = to {
+            if let Some(all) = &mut *d.world.kept.lock().unwrap() {
+                all.push(frame.clone());
+            }
             d.world.frames.lock().unwrap().push_back((to, way, frame));
             d.world.sent.fetch_add(1, SeqCst);
         }
@@ -408,6 +463,7 @@ impl World {
             skew: AtomicI64::new(0),
             spotify_says: AtomicBool::new(false),
             on_spotify: AtomicBool::new(false),
+            stands: Mutex::default(),
             spotify_quality: Mutex::default(),
             spotify_volume: AtomicI64::new(-1),
             volume: AtomicI64::new(-1),
@@ -465,6 +521,17 @@ impl World {
         a.link().opened(way);
         b.link().opened(way);
         self.pump();
+    }
+
+    /// Every device works on what its link's own threads brought.
+    fn works(&self) {
+        let all: Vec<_> = self.devices.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
+        for d in &all {
+            if d.awake.swap(false, SeqCst) {
+                d.link().work();
+            }
+        }
+        std::thread::sleep(Duration::from_millis(1));
     }
 
     fn pump(&self) {
@@ -599,22 +666,9 @@ impl Device {
     /// Every device works on what its link's own threads bring until `is`.
     fn until(&self, what: &str, is: impl Fn(&Self) -> bool) {
         let end = Instant::now() + Duration::from_secs(20);
-        let all: Vec<_> = self
-            .world
-            .devices
-            .lock()
-            .unwrap()
-            .iter()
-            .filter_map(Weak::upgrade)
-            .collect();
         while !is(self) {
             assert!(Instant::now() < end, "never: {what}");
-            for d in &all {
-                if d.awake.swap(false, SeqCst) {
-                    d.link().work();
-                }
-            }
-            std::thread::sleep(Duration::from_millis(1));
+            self.world.works();
         }
     }
 }
@@ -1044,7 +1098,7 @@ fn a_lost_song_handed_on_takes_the_songs_before_along() {
 /// What was changed over there after the hand-over is so here too.
 #[test]
 fn going_on_here_after_a_loss_has_the_queue_as_it_was_changed_there() {
-    let on = |there: Vec<usize>, at: usize| {
+    let on_for = |there: Vec<usize>, at: usize, ms: i64| {
         let (w, a, b, _) = three();
         a.plays_songs(numbered(0..120), 30);
         w.pump();
@@ -1053,7 +1107,7 @@ fn going_on_here_after_a_loss_has_the_queue_as_it_was_changed_there() {
         b.until("the songs are found", |b| b.store.with(|s| s.track.is_some()));
         w.pass(5_000, &[&a, &b]);
         b.plays_songs(numbered(there), at);
-        w.pass(STATE_EVERY_MS, &[&a, &b]);
+        w.pass(ms, &[&a, &b]);
         w.cut(&b);
         w.pass(QUIET_MS + 5_000, &[&a]);
         a.log();
@@ -1061,6 +1115,7 @@ fn going_on_here_after_a_loss_has_the_queue_as_it_was_changed_there() {
         a.until("it plays here", |a| !a.log.lock().unwrap().is_empty());
         a.has()
     };
+    let on = |there, at| on_for(there, at, STATE_EVERY_MS);
     // (one put in, one taken out)
     let there: Vec<usize> = (0..32).chain([500]).chain((32..120).filter(|n| *n != 40)).collect();
     assert_eq!(on(there.clone(), 31), (names(there), 31));
@@ -1070,11 +1125,12 @@ fn going_on_here_after_a_loss_has_the_queue_as_it_was_changed_there() {
     let there: Vec<usize> = [30].into_iter().chain((0..30).rev()).chain(31..120).collect();
     let (songs, at) = on(there, 0);
     assert_eq!((songs.len(), &*songs[at], &*songs[at + 1]), (120, "No. 30", "No. 29"));
-    // (another list with the same song in it: nothing is known of its songs before)
-    assert_eq!(
-        on((200..230).chain(30..110).collect(), 29),
-        (names((229..230).chain(30..80)), 0)
-    );
+    // (another list with the same song in it: its songs before are asked for)
+    let there: Vec<usize> = (200..230).chain(30..110).collect();
+    assert_eq!(on(there.clone(), 29), (names(there.clone()), 29));
+    // (lost before they were: nothing is known of them)
+    let soon = |ms| on_for(there.clone(), 29, ms);
+    assert_eq!(soon(1_000), (names((229..230).chain(30..80)), 0));
 }
 
 /// A list of these songs as its own player plays it shuffled, the numbers their places as picked, on the `index`-th.
@@ -1239,6 +1295,410 @@ fn a_song_tapped_on_a_remote_leaves_shuffle_and_repeat_as_they_are_there() {
             assert_ne!(b.has().0, names(1..=30));
             assert_eq!(as_picked(&b), names(1..=30), "and off is the list as it is");
         }
+    }
+}
+
+// ---- a queue longer than what goes in one message
+
+/// Who said it, and what.
+fn read(frame: &[u8]) -> (String, siren_golden::Value) {
+    let seal = Seal::new(&code::key(SECRET), &code::group(SECRET));
+    let (from, sealed) = frame[1..].split_at(usize::from(frame[0]));
+    let from = String::from_utf8(from.to_vec()).unwrap();
+    let text = String::from_utf8(seal.open(&from, sealed).unwrap()).unwrap();
+    (from, siren_golden::parse(&text))
+}
+
+/// The words of this kind that were said meanwhile, by whom.
+fn words(w: &World, kind: &str, f: impl FnOnce()) -> Vec<(String, siren_golden::Value)> {
+    *w.kept.lock().unwrap() = Some(Vec::new());
+    f();
+    let all = w.kept.lock().unwrap().take().unwrap();
+    all.iter().map(|f| read(f)).filter(|(_, m)| m["k"] == kind).collect()
+}
+
+/// What is on its way arrives, until a word of this kind would be the next to.
+fn arrives_until(w: &World, kind: &str) {
+    let end = Instant::now() + Duration::from_secs(20);
+    while Instant::now() < end {
+        let next = w.frames.lock().unwrap().front().map(|f| read(&f.2).1["k"] == kind);
+        match next {
+            Some(true) => return,
+            Some(false) => one_arrives(w),
+            None => w.works(),
+        }
+    }
+    panic!("never said: {kind}");
+}
+
+fn one_arrives(w: &World) {
+    let next = w.frames.lock().unwrap().pop_front();
+    let (to, way, frame) = next.expect("a frame on its way");
+    to.upgrade().unwrap().link().received(way, frame);
+}
+
+/// Until `d` has `n` songs.
+fn comes_whole(w: &World, all: &[&Arc<Device>], d: &Device, n: usize) {
+    talking(w, "all of them are there", || {
+        w.pass(100, all);
+        d.has().0.len() == n
+    });
+}
+
+/// User's spec 01-02 §10, §13: a hand-over carried 200 songs, and the others were gone from both devices.
+#[test]
+fn a_queue_of_a_thousand_songs_goes_over_whole() {
+    let (w, a, b, _) = three();
+    a.plays_songs(numbered(0..1000), 600);
+    let mut log = sends(&w, &a, &b);
+    comes_whole(&w, &[&a, &b], &b, 1000);
+    assert_eq!(b.has(), (names(0..1000), 600));
+    log.extend(b.log());
+    assert!(log.iter().all(|l| !l.starts_with("say")), "{log:?}");
+    sends(&w, &a, &a);
+    comes_whole(&w, &[&a, &b], &a, 1000);
+    assert_eq!(a.has(), (names(0..1000), 600));
+
+    // shuffled: both orders are there, also of a song near the end, and after a song more
+    let plays: Vec<usize> = (0..1000).map(|i| i * 387 % 1000).collect();
+    plays_shuffled(&a, &plays, 990);
+    sends(&w, &a, &b);
+    comes_whole(&w, &[&a, &b], &b, 1000);
+    assert_eq!(b.has(), (names(plays.iter().copied()), 990));
+    assert_eq!(as_picked(&b), names(0..1000));
+    b.goes_to(991);
+    w.pass(1_000, &[&a, &b]);
+    sends(&w, &a, &a);
+    comes_whole(&w, &[&a, &b], &a, 1000);
+    assert_eq!((a.has(), as_picked(&a)), ((names(plays), 991), names(0..1000)));
+}
+
+/// The same of a list of every source.
+#[test]
+fn a_long_list_of_every_source_goes_over_whole() {
+    let (w, a, b, _) = three();
+    let plays: Vec<usize> = (0..700).map(|i| i * 387 % 700).collect();
+    *a.queue.lock().unwrap() = Queue::Shared {
+        queue: numbered(plays.iter().copied()).iter().map(entry_of).collect(),
+        index: 400,
+        picked: plays.clone(),
+        playlist: String::new(),
+        stand_in: None,
+    };
+    a.store.update(|s| s.shuffle = true);
+    let id = numbered([plays[400]])[0].track_id();
+    a.plays(&id, "one of them", true);
+    sends(&w, &a, &b);
+    let has = |d: &Device| match &*d.queue.lock().unwrap() {
+        Queue::Shared {
+            queue, index, picked, ..
+        } => (
+            queue.iter().map(|e| e.title.clone()).collect::<Vec<_>>(),
+            *index,
+            picked.clone(),
+        ),
+        q => panic!("{q:?}"),
+    };
+    talking(&w, "all of them are there", || {
+        w.pass(100, &[&a, &b]);
+        has(&b).0.len() == 700
+    });
+    assert_eq!(has(&b), (names(plays.iter().copied()), 400, plays));
+}
+
+/// Songs the other device has not keep their places in all of it, and how many is said once.
+#[test]
+fn the_songs_further_away_keep_their_places_too() {
+    let (w, a, b, _) = three();
+    let mut queue: Vec<PhoneSong> = (1..500)
+        .map(|i| file(i, &format!("song{i}"), "nobody", 200_000))
+        .collect();
+    queue.insert(0, ytm("abcdefghijk", "Idol", 213_000));
+    b.library.lock().unwrap().push(PhoneSong {
+        id: 7,
+        ..queue[300].clone()
+    });
+    let mut log = hands_over(&w, &a, &b, queue.clone());
+    comes_whole(&w, &[&a, &b], &b, 500);
+    log.extend(b.log());
+    let said: Vec<_> = log.iter().filter(|l| l.starts_with("say")).collect();
+    assert_eq!(said, ["say Missing(498)"]);
+    for (i, (was, is)) in queue.iter().zip(&rows(&b)).enumerate() {
+        let id = match i {
+            0 => was.track_id(),
+            300 => "local:7".into(),
+            n => format!("local:net.link.phonephone.{n}"),
+        };
+        assert_eq!((&*is.title, is.track_id()), (&*was.title, id));
+    }
+}
+
+/// The song goes on as the others come: nothing starts again, and the next one is the next one.
+#[test]
+fn the_rest_of_a_queue_comes_while_the_song_plays() {
+    let (w, a, b, _) = three();
+    a.plays_songs(numbered(0..1000), 600);
+    w.pump();
+    a.link().hand(a.peer(&b.id));
+    w.pump();
+    b.until("it plays there", |b| b.store.with(|s| s.track.is_some()));
+    // (the song that came does not sound yet: the others wait for it)
+    assert_eq!(b.has(), (names(580..780), 20));
+    b.goes_to(21);
+    let was = b.store.get();
+    comes_whole(&w, &[&a, &b], &b, 1000);
+    w.pass(60_000, &[&a, &b]);
+    assert_eq!(b.has(), (names(0..1000), 601));
+    let (now, log) = (b.store.get(), b.log());
+    assert_eq!((now.track, now.playback.playing), (was.track, true));
+    let of = |what: &str| log.iter().filter(|l| l.starts_with(what)).count();
+    assert_eq!((of("phone "), of("more ")), (1, 1), "{log:?}");
+}
+
+#[test]
+fn a_giver_that_leaves_in_the_middle_leaves_what_came() {
+    for back in [false, true] {
+        let (w, a, b, _c) = three();
+        a.plays_songs(numbered(0..1000), 600);
+        w.pump();
+        a.link().hand(a.peer(&b.id));
+        arrives_until(&w, "q");
+        one_arrives(&w);
+        // (a piece came, and the next one is asked for)
+        arrives_until(&w, "q");
+        w.cut(&a);
+        w.frames.lock().unwrap().clear();
+        if back {
+            w.pass(20_000, &[&b]);
+            assert_eq!(b.has().0.len(), 200);
+            w.mend(&a, &b);
+            comes_whole(&w, &[&a, &b], &b, 1000);
+            assert_eq!(b.has(), (names(0..1000), 600));
+        } else {
+            comes_whole(&w, &[&b], &b, 400);
+            assert_eq!(b.has(), (names(580..980), 20));
+            assert!(b.store.get().playback.playing);
+        }
+    }
+}
+
+/// Another Siren of before: it knows neither how much more there is nor how to ask for it.
+struct Old {
+    hub: Hub,
+    device: Arc<Device>,
+    way: Way,
+}
+
+impl Old {
+    fn of(w: &Arc<World>, a: &Arc<Device>) -> Self {
+        let device = w.device("oldoldold1", "Old");
+        let way = w.ways.fetch_add(1, SeqCst) as Way;
+        a.ways.lock().unwrap().push((way, Arc::downgrade(&device)));
+        let hub = Hub::new(&device.id, Seal::new(&code::key(SECRET), &code::group(SECRET)));
+        let mut old = Self { hub, device, way };
+        old.hub.opened(way, old.now(w));
+        a.link().opened(way);
+        old.talks(w, a);
+        old
+    }
+    fn now(&self, w: &World) -> i64 {
+        START + w.ms.load(SeqCst)
+    }
+    /// What is on its way between the two arrives. What it heard.
+    fn talks(&mut self, w: &World, a: &Arc<Device>) -> Vec<Heard> {
+        let (mut heard, now) = (Vec::new(), self.now(w));
+        loop {
+            let all = std::mem::take(&mut *w.frames.lock().unwrap());
+            let said = self.hub.out();
+            if all.is_empty() && said.is_empty() {
+                return heard;
+            }
+            for (to, way, frame) in all {
+                let to = to.upgrade().unwrap();
+                if to.id == self.device.id {
+                    self.hub.received(way, &frame, now);
+                } else {
+                    to.link().received(way, frame);
+                }
+            }
+            for o in said {
+                match o {
+                    Out::Frame(_, f) => a.link().received(self.way, f),
+                    Out::Heard(h) => heard.push(*h),
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_older_receiver_gets_two_hundred_as_before() {
+    let (w, a, _b, _c) = three();
+    let mut old = Old::of(&w, &a);
+    a.plays_songs(numbered(0..500), 250);
+    old.talks(&w, &a);
+    a.log();
+    a.link().hand(a.peer(&old.device.id));
+    let heard = old.talks(&w, &a);
+    let Some(Heard::Take { session: s, hid, .. }) = heard.into_iter().find(|h| matches!(h, Heard::Take { .. })) else {
+        panic!("no song came");
+    };
+    let titles: Vec<_> = s.songs.iter().map(|s| s.title.clone()).collect();
+    assert_eq!((titles, s.index), (names(230..430), 20));
+    old.hub.got(&a.id, &hid, old.now(&w));
+    old.talks(&w, &a);
+    assert!(a.link().is_remote());
+    assert_eq!(a.log(), ["say Cut(200, 500)", "empty", "empty"]);
+
+    // and one that gives a part of its queue says nothing of the rest: what came is what plays
+    let taken = words(&w, "q", || {
+        let bare = Session { whole: None, ..s };
+        old.hub.take(&a.id, &bare, true, "another", false, old.now(&w));
+        old.talks(&w, &a);
+        a.until("it plays here", |a| a.store.with(|s| s.playback.playing));
+        w.pass(30_000, &[&a]);
+    });
+    assert_eq!((taken, a.has()), (vec![], (names(230..430), 20)));
+}
+
+/// A remote that gave nothing knew the songs that come next, and a button pressed there lost those before.
+#[test]
+fn a_remote_knows_the_whole_queue_of_its_device() {
+    let (w, a, b, _) = three();
+    let plays: Vec<usize> = (0..500).map(|i| i * 387 % 500).collect();
+    plays_shuffled(&b, &plays, 300);
+    w.pump();
+    a.link().hand(a.peer(&b.id));
+    w.pump();
+    assert!(a.link().is_remote());
+    let asks = words(&w, "q", || {
+        w.pass(5_000, &[&a, &b]);
+        // (another song of it, and a pause)
+        b.goes_to(301);
+        w.pass(STATE_EVERY_MS, &[&a, &b]);
+        b.store.update(|s| s.playback.playing = false);
+        b.link().state_changed();
+        w.pass(5 * STATE_EVERY_MS, &[&a, &b]);
+        b.store.update(|s| s.playback.playing = true);
+        b.link().state_changed();
+        w.pass(STATE_EVERY_MS, &[&a, &b]);
+    });
+    let from: Vec<_> = asks
+        .iter()
+        .map(|(who, m)| (&**who, m["from"].as_i64().unwrap()))
+        .collect();
+    assert_eq!(from, [(&*a.id, 0), (&*a.id, 200), (&*a.id, 400)], "once");
+
+    w.cut(&b);
+    w.pass(QUIET_MS + 5_000, &[&a]);
+    a.log();
+    a.link().far(Far::Toggle);
+    a.until("it plays here", |a| {
+        a.log.lock().unwrap().iter().any(|l| l.starts_with("phone"))
+    });
+    comes_whole(&w, &[&a], &a, 500);
+    assert_eq!((a.has(), as_picked(&a)), ((names(plays), 301), names(0..500)));
+    assert!(a.store.get().shuffle);
+}
+
+/// A queue that changes there is asked for again, when it stays as it is for a while.
+#[test]
+fn a_remote_asks_again_for_a_queue_that_changed() {
+    let (w, a, b, _) = three();
+    b.plays_songs(numbered(0..300), 100);
+    w.pump();
+    a.link().hand(a.peer(&b.id));
+    w.pass(5_000, &[&a, &b]);
+    let asks = words(&w, "q", || {
+        for n in 1..=4 {
+            b.plays_songs(numbered((0..300).chain(1000..1000 + n)), 100);
+            w.pass(1_000, &[&a, &b]);
+        }
+        w.pass(STATE_EVERY_MS, &[&a, &b]);
+    });
+    assert!((2..=4).contains(&asks.len()), "{asks:?}");
+    w.cut(&b);
+    w.pass(QUIET_MS + 5_000, &[&a]);
+    a.log();
+    a.link().far(Far::Toggle);
+    a.until("it plays here", |a| !a.log.lock().unwrap().is_empty());
+    comes_whole(&w, &[&a], &a, 304);
+    assert_eq!(a.has(), (names((0..300).chain(1000..1004)), 100));
+}
+
+/// More than a player keeps when the app is closed does not go over: what would be gone then is said now.
+#[test]
+fn a_queue_too_long_is_cut_around_its_song_and_that_is_said_once() {
+    let (w, a, b, _) = three();
+    a.plays_songs(numbered(0..2600), 1500);
+    a.log();
+    sends(&w, &a, &b);
+    comes_whole(&w, &[&a, &b], &b, 2000);
+    w.pass(60_000, &[&a, &b]);
+    assert_eq!(b.has(), (names(600..2600), 900));
+    let said = |d: &Device| d.log().into_iter().filter(|l| l.starts_with("say")).collect::<Vec<_>>();
+    assert_eq!((said(&a), said(&b)), (vec!["say Cut(2000, 2600)".into()], vec![]));
+}
+
+/// Handed on before all of it was there.
+#[test]
+fn a_queue_still_on_its_way_goes_on_whole() {
+    for gone in [false, true] {
+        let (w, a, b, c) = three();
+        a.plays_songs(numbered(0..1000), 600);
+        w.pump();
+        a.link().hand(a.peer(&b.id));
+        arrives_until(&w, "q");
+        if gone {
+            // (the one that has the rest does not come back)
+            w.cut(&a);
+            w.frames.lock().unwrap().clear();
+            b.link().hand(b.peer(&c.id));
+            assert!(b.link().now().busy);
+            w.pass(link::REST_MS - 100, &[&b, &c]);
+            assert!(!b.link().is_remote());
+        } else {
+            b.link().hand(b.peer(&c.id));
+        }
+        talking(&w, "it is there", || {
+            w.pass(200, &[&b, &c]);
+            b.link().is_remote()
+        });
+        let (n, has) = if gone {
+            (200, (names(580..780), 20))
+        } else {
+            (1000, (names(0..1000), 600))
+        };
+        talking(&w, "it plays", || c.title() == "started");
+        comes_whole(&w, &[&b, &c], &c, n);
+        assert_eq!(c.has(), has);
+        assert!(!b.link().now().busy);
+    }
+}
+
+/// A long list tapped on a remote is there as a whole too.
+#[test]
+fn a_long_list_tapped_on_a_remote_plays_whole_there() {
+    for shuffled in [false, true] {
+        let (w, a, b, _) = three();
+        handed(&w, &a, &b);
+        w.pass(5_000, &[&a, &b]);
+        b.log();
+        a.link().far(Far::Phone {
+            list: numbered(0..600),
+            index: 450,
+            key: None,
+            title: None,
+            shuffled,
+        });
+        w.pump();
+        b.until("it plays there", |b| !b.log.lock().unwrap().is_empty());
+        comes_whole(&w, &[&a, &b], &b, 600);
+        let (songs, at) = b.has();
+        // (shuffled it begins with any of them)
+        assert_eq!((at, as_picked(&b)), (if shuffled { 0 } else { 450 }, names(0..600)));
+        assert_eq!((songs != names(0..600), b.store.get().shuffle), (shuffled, shuffled));
     }
 }
 
@@ -2926,16 +3386,10 @@ fn a_parcel_ends_when_told_when_there_is_no_room_and_when_nobody_comes_back() {
 /// Every device works, and what they say arrives, until `is`.
 fn talking(w: &World, what: &str, is: impl Fn() -> bool) {
     let end = Instant::now() + Duration::from_secs(20);
-    let all: Vec<_> = w.devices.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
     while !is() {
         assert!(Instant::now() < end, "never: {what}");
-        for d in &all {
-            if d.awake.swap(false, SeqCst) {
-                d.link().work();
-            }
-        }
+        w.works();
         w.pump();
-        std::thread::sleep(Duration::from_millis(1));
     }
 }
 

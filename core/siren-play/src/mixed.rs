@@ -40,8 +40,8 @@ const RUN_LOW: usize = 3;
 const CUT_MS: i64 = 350;
 /// The songs kept across a restart when the list is no playlist to read again: so many, a few of them before the one it is
 /// on.
-const KEPT_MAX: usize = 1000;
-const KEPT_BEFORE: usize = 200;
+pub const KEPT_MAX: usize = 1000;
+pub const KEPT_BEFORE: usize = 200;
 /// So many songs passed over in a row are looked for in the other sources: those after them are not asked about.
 const LOOKED_FOR: usize = 5;
 
@@ -599,7 +599,7 @@ impl Mixed {
         self.take_list(from, picked);
         self.slots = Arc::new(slots);
         self.index = (start.max(0) as usize).min(self.slots.len() - 1);
-        self.shuffle = order.shuffle;
+        self.shuffle = order.shuffle == Some(true);
         self.play_current(start_ms, 0, w)
     }
 

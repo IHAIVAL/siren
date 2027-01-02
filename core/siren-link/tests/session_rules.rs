@@ -566,13 +566,56 @@ fn a_shuffled_list_is_still_one_on_the_other_device() {
 }
 
 #[test]
-#[ignore = "fault: a hand-over carries 200 songs, and the others are gone from both devices"]
 fn a_long_queue_is_whole_when_it_is_back() {
     let (w, a, b) = two();
     a.play(songs(1..=350), 99, false);
     let row = a.row();
     goes(&w, &a, &a, &b);
     goes(&w, &a, &b, &a);
+    comes_whole(&w, &a, 350);
     assert_eq!(a.row().songs.len(), row.songs.len());
     assert_eq!(a.row(), row);
+}
+
+/// A queue of `n` songs is whole on `d` a while after its song began there, and that one sounds all the while.
+fn comes_whole(w: &World, d: &Siren, n: usize) {
+    let (on, began, from) = (d.sounds(), w.now(), d.place());
+    w.until("the other songs are there", || {
+        w.pass(100);
+        d.row().songs.len() == n
+    });
+    assert!(on.is_some() && d.sounds() == on);
+    near(d.place() - from, w.now() - began, 50);
+}
+
+/// Shuffled, and closed there before it came back: each step has all of it, in both orders.
+#[test]
+fn a_long_shuffled_queue_is_whole_after_every_step() {
+    for mixed in [false, true] {
+        let (w, a, b) = two();
+        let list: Vec<_> = (1..=700).map(ytm).collect();
+        if mixed {
+            a.play_any(&list, 450, false);
+        } else {
+            a.play(list, 450, false);
+        }
+        a.does(Brain::toggle_shuffle);
+        let row = a.row();
+        assert_ne!(row.songs[1..10], named(452..=460)[..]);
+        goes(&w, &a, &a, &b);
+        comes_whole(&w, &b, 700);
+        assert_eq!(b.row(), row, "{mixed}");
+        b.skip();
+        w.pass(5_000);
+        b.restarts();
+        w.pass(1_000);
+        b.toggle();
+        w.pass(1_000);
+        assert_eq!((b.row().songs, b.row().at), (row.songs.clone(), row.at + 1), "{mixed}");
+        let on = b.shows().song;
+        b.does(Brain::toggle_shuffle);
+        w.pass(1_000);
+        let back = b.row();
+        assert_eq!((back.songs, b.shows().song), (named(1..=700), on), "{mixed}");
+    }
 }

@@ -43,7 +43,7 @@ impl Of {
     fn starts(self, a: &App, l: &There, (from, n): (usize, usize), at: i32) {
         let (songs, stands) = l.part(from, n);
         let order = Order {
-            shuffle: l.shuffle,
+            shuffle: Some(l.shuffle),
             stands,
         };
         a.player.run(move |b| match self {

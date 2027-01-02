@@ -43,8 +43,7 @@ pub enum Play {
         index: i32,
         key: Option<String>,
         title: Option<String>,
-        /// None: as a song tapped here, with the shuffle this device is set to.
-        order: Option<Order>,
+        order: Order,
     },
     Radio {
         seed: PhoneSong,
@@ -158,10 +157,7 @@ impl Here for Players {
                     key,
                     title,
                     order,
-                } => match order {
-                    Some(o) => p.phone_came(list, index, key, title, &o),
-                    None => p.play_phone(list, index, key, title, false),
-                },
+                } => p.phone_came(list, index, key, title, &order),
                 Play::Radio { seed, name } => p.play_radio(seed, name),
                 Play::Shared {
                     playlist,

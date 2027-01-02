@@ -13,7 +13,8 @@ pub struct Stand {
 /// The order a list came in.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Order {
-    pub shuffle: bool,
+    /// It is as shuffled here as it was there; None: as a list tapped here.
+    pub shuffle: Option<bool>,
     /// Of each of its songs, as they play. The whole list may have more than these.
     pub stands: Vec<Stand>,
 }
@@ -23,7 +24,7 @@ impl Order {
     pub(crate) fn laid<T: Clone>(&self, songs: &[T]) -> (Vec<T>, Vec<usize>) {
         let n = songs.len();
         let mut by_pick: Vec<usize> = (0..n).collect();
-        if self.shuffle && self.stands.len() == n {
+        if self.shuffle == Some(true) && self.stands.len() == n {
             by_pick.sort_by_key(|i| self.stands[*i].picked);
         }
         let mut slots = vec![0; n];

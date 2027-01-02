@@ -104,7 +104,7 @@ impl Desk {
         if self.hub.is_none() || self.watchers.is_empty() {
             return;
         }
-        if let Some(s) = self.current(STATE_NEXT + 1, 0) {
+        if let Some(s) = self.current((STATE_NEXT + 1, 0)) {
             let own = self.me.shell.spotify_quality();
             let stand_in = match self.me.here.queue() {
                 Queue::Shared { stand_in, .. } => stand_in,
@@ -147,14 +147,14 @@ impl Desk {
         }
     }
 
-    /// What plays here as a session; while this device is a remote, the other device's as last heard.
-    fn current(&self, max: usize, before: usize) -> Option<Session> {
+    /// What plays here as a session, its queue cut as by [`session::window`]; while this device is a remote, the other device's
+    /// as last heard.
+    pub(super) fn current(&self, cut: (usize, usize)) -> Option<Session> {
         let now = self.me.times();
         if let Some(r) = &self.remote {
             return r.last.as_ref().map(|s| s.moved_to(now.wall));
         }
         let queue = self.me.here.queue();
-        let cut = (max, before);
         self.me.store.with(|st| match &queue {
             Queue::Shared {
                 queue,
@@ -189,23 +189,24 @@ impl Desk {
                 let picked = picked.and_then(|p| places_in(queue, p)).unwrap_or_default();
                 session::device(queue, &picked, *index, st, *radio, cut, now)
             }
-            Queue::Spotify => session::spotify(st, max - 1, now),
+            Queue::Spotify => session::spotify(st, cut.0 - 1, now),
         })
     }
 
     // ---- handing over
 
     /// `s` goes to `to`: it answers "got" at once, and only then does this device stop.
-    fn send(&mut self, to: Peer, s: Session, why: Why) {
+    pub(super) fn send(&mut self, to: Peer, s: Session, why: Why) {
         if self.hub.is_none() {
             return;
         }
+        let (session, s) = self.first_part(s);
         let (hid, id) = (new_id(), to.id.clone());
         self.unsure = None;
         self.handing = Some(Handing {
             hid: hid.clone(),
             to,
-            session: s.clone(),
+            session,
             why,
             starts: self.me.here.starts(),
             song: self.song_here(),
@@ -243,6 +244,9 @@ impl Desk {
 
     /// The other device has the song; `tells`: it will say whether that plays there.
     fn answered(&mut self, mut h: Handing, tells: bool) {
+        if matches!(h.why, Why::Picked | Why::Play) {
+            self.say_cut(&h.session, tells);
+        }
         if h.why != Why::Play {
             let on = self.me.here.starts() != h.starts || self.remote.is_some();
             if on {
@@ -330,7 +334,7 @@ impl Desk {
         };
         if as_it_was && self.me.here.starts() == h.starts {
             self.end_remote(true);
-            self.start_here(h.session, false, None);
+            self.start_here(h.session, false, None, None);
             self.me.shell.say(Note::CameBack(h.to.name));
         }
     }
@@ -357,13 +361,8 @@ impl Desk {
             self.move_to(to);
             return;
         }
-        match self.current(MAX_SONGS, BEFORE) {
-            Some(s) => {
-                self.send(to, s, Why::Picked);
-                self.tell_of_me();
-            }
-            None => self.attach(to),
-        }
+        self.hand_on(to, Why::Picked);
+        self.tell_of_me();
     }
 
     pub(super) fn attach(&mut self, to: Peer) {
@@ -418,9 +417,13 @@ impl Desk {
                 self.handing = None;
                 self.cancel(Due::HandFailed);
                 if watch {
-                    self.watched_by(from.id);
+                    self.watched_by(from.id.clone());
                 }
-                self.start_here(session, far, came);
+                let asked = came.as_ref().is_some_and(|c| c.back);
+                if asked {
+                    self.say_cut(&session, true);
+                }
+                self.start_here(session, far, came, Some(&from.id));
                 self.wake();
             }
             Heard::Got { from, hid } => {
@@ -451,10 +454,9 @@ impl Desk {
             Heard::Hand { from, to, .. } => {
                 if self.watchers.contains(&from.id)
                     && let Some(target) = self.peer(&to)
-                    && let Some(s) = self.current(MAX_SONGS, BEFORE)
                 {
                     let back = to == from.id;
-                    self.send(target, s, if back { Why::Back } else { Why::Sent });
+                    self.hand_on(target, if back { Why::Back } else { Why::Sent });
                 }
             }
             Heard::State { from, session } => {
@@ -462,15 +464,13 @@ impl Desk {
                     self.volume_said(session.volume);
                     // (it is this state's alone: the session goes on without it, wherever it is handed)
                     let session = Session { volume: -1, ..session };
-                    if let Some(r) = &mut self.remote {
-                        r.whole = r.whole.take().and_then(|w| {
-                            let index = session::place_in(&w, &session)?;
-                            Some(Session { index, ..w })
-                        });
-                    }
+                    let (said, tells) = (session.clone(), from.went);
                     self.show_session(from, session);
+                    self.queue_said(&said, tells);
                 }
             }
+            Heard::Ask { from, q, at, n } => self.asked_for(&from.id, &q, at, n),
+            Heard::Songs { from, piece } => self.songs_came(&from.id, piece),
             Heard::Watch { from, on: true } => {
                 let back = self
                     .sent_back
@@ -541,10 +541,8 @@ impl Desk {
             "volume" => return self.set_volume(arg.clamp(0, 100) as i32),
             "back" => {
                 // (handed over as any song: this device is empty once the other answers)
-                if let Some(to) = self.peer(&from.id)
-                    && let Some(s) = self.current(MAX_SONGS, BEFORE)
-                {
-                    self.send(to, s, Why::Back);
+                if let Some(to) = self.peer(&from.id) {
+                    self.hand_on(to, Why::Back);
                 }
                 return;
             }
@@ -600,8 +598,9 @@ impl Desk {
     // ---- starting a session here
 
     /// `tapped`: it is asked for as if it was tapped here, and plays with the shuffle and repeat this device is set to, unless
-    /// it was asked for shuffled; else it goes on as it was there. `came`: another device handed it over, and hears how it went.
-    fn start_here(&mut self, s: Session, tapped: bool, came: Option<Came>) {
+    /// it was asked for shuffled; else it goes on as it was there. `came`: another device handed it over, and hears how it
+    /// went. `from`: the device that has the rest of its queue.
+    pub(super) fn start_here(&mut self, s: Session, tapped: bool, came: Option<Came>, from: Option<&str>) {
         // (what came before this is of no account any more, here or there)
         self.came_out(true);
         (self.unsure, self.gave, self.sent_back) = (None, None, None);
@@ -612,6 +611,7 @@ impl Desk {
         if self.came.is_some() {
             self.later(Due::NotStarted, START_MS);
         }
+        let s = self.begun(s, from);
         if s.owner == Owner::Spotify {
             self.start_spotify(&s, tapped);
             return;
@@ -740,6 +740,7 @@ impl Desk {
         };
         let Some(at) = at else {
             self.me.shell.say(Note::NothingPlayable);
+            self.filling = None;
             self.came_out(false);
             return;
         };
@@ -762,7 +763,7 @@ impl Desk {
                         index: at as i32,
                         key: some(&s.place),
                         title: some(&s.name),
-                        order: (s.shuffle || !tapped).then(|| s.order(&places)),
+                        order: s.order(&places, tapped),
                     }
                 });
                 self.put_right_later(id, s, tapped, same, false);
@@ -778,7 +779,7 @@ impl Desk {
                     0
                 };
                 let (places, songs): (Vec<_>, Vec<_>) = rows.into_iter().map(|r| (r.at, r.song)).unzip();
-                let order = s.order(&places);
+                let order = s.order(&places, tapped);
                 let index = at as i32;
                 self.play_here(if s.playlist.is_empty() {
                     Play::List {
@@ -807,11 +808,10 @@ impl Desk {
                 }
             }
         }
-        if found.missing > 0 {
-            self.me.shell.say(Note::Missing(found.missing));
-        }
+        self.say_missing(found.missing);
         self.sought = found.sought;
         self.sought_on = None;
+        self.fill();
     }
 
     /// Another song plays: songs of the queue handed over here may be near their turn. (Not at every press of ⏭.)
@@ -942,7 +942,8 @@ impl Desk {
             Some(r) => {
                 if r.peer.id != id {
                     r.volume = Volume::NONE;
-                    r.whole = None;
+                    (r.whole, r.asking) = (None, None);
+                    r.asked.clear();
                 }
                 r.peer = to.clone();
                 r.lost = false;
@@ -952,6 +953,8 @@ impl Desk {
                     peer: to.clone(),
                     last: None,
                     whole: None,
+                    asking: None,
+                    asked: String::new(),
                     lost: false,
                     shown: None,
                     playing_from: 0,
@@ -1163,12 +1166,13 @@ impl Desk {
         let (Some(s), Some(r)) = (s, &self.remote) else { return };
         if r.lost {
             self.end_remote(false);
-            self.start_here(s, true, None);
+            self.start_here(s, true, None, None);
         } else {
             let to = r.peer.clone();
             if to.went {
                 self.send(to, s, Why::Play);
             } else {
+                let s = session::part(&s, MAX_SONGS, BEFORE);
                 self.talk(|h, now| h.take(&to.id, &s, false, "", true, now));
             }
         }
@@ -1290,7 +1294,7 @@ impl Desk {
         });
         self.end_remote(false);
         if let Some(s) = s {
-            self.start_here(s, false, None);
+            self.start_here(s, false, None, None);
             self.went_on = went_on;
         }
     }
@@ -1318,7 +1322,7 @@ impl Desk {
 
 impl Remote {
     /// What plays there as far as it is known here, its songs before too, at its place at `wall`.
-    fn plays(&self, wall: i64) -> Option<Session> {
+    pub(super) fn plays(&self, wall: i64) -> Option<Session> {
         let last = self.last.as_ref()?;
         let whole = self.whole.as_ref().map(|w| session::filled(last, w));
         Some(whole.unwrap_or_else(|| last.clone()).moved_to(wall))
@@ -1334,14 +1338,15 @@ impl Remote {
 }
 
 impl Session {
-    /// The order its songs at `places` play in here.
-    fn order(&self, places: &[usize]) -> Order {
+    /// The order its songs at `places` play in here; `tapped` as in [`Desk::start_here`].
+    fn order(&self, places: &[usize], tapped: bool) -> Order {
+        let first = self.whole.as_ref().map_or(0, |w| w.at);
         let stand = |at: &usize| Stand {
-            plays: *at,
-            picked: self.picked.get(*at).copied().unwrap_or(*at),
+            plays: first + at,
+            picked: self.picked.get(*at).copied().unwrap_or(first + at),
         };
         Order {
-            shuffle: self.shuffle,
+            shuffle: (self.shuffle || !tapped).then_some(self.shuffle),
             stands: places.iter().map(stand).collect(),
         }
     }

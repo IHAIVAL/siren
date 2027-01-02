@@ -35,9 +35,11 @@ mod acct;
 mod hand;
 mod pairing;
 mod parcel;
+mod rest;
 
 pub use acct::{Passing, Taking};
 pub use parcel::{Kept, PARCEL_MAX, Parcel, ParcelState};
+pub use rest::REST_MS;
 
 pub const IDLE_MS: i64 = 60_000;
 /// A hand-over waits this long for the other device's "got"; nothing changes here without it.
@@ -97,6 +99,8 @@ pub enum Note {
     NothingPlayable,
     /// So many songs of the queue handed over here can't be played here now; what can plays.
     Missing(usize),
+    /// The queue is too long: so many of its songs went over, of so many.
+    Cut(usize, usize),
     Lost(String),
     /// Songs sent to be kept, or kept here, came to an end.
     Parcel(Parcel),
@@ -255,6 +259,16 @@ enum Due {
     Settle,
     /// Songs of the queue that could not be had are near their turn.
     LookAgain,
+    /// The next songs of the queue handed over here are to be asked for.
+    Fill,
+    /// They are there, and the song that begins may sound by now.
+    PutIn,
+    /// What plays here is to be handed on, and waited long enough for them.
+    Rest,
+    /// A queue that was handed over is not asked for any more.
+    Given,
+    /// A remote is to ask for the queue of the device playing.
+    AskWhole,
     /// A device that songs go to, or come from, did not come back.
     ParcelLost,
     PassExpired,
@@ -336,6 +350,9 @@ struct Remote {
     /// What it was given, or had when this device became its remote: a state names the songs that come next and none of those
     /// before. On the song of the last state; None: another queue plays there.
     whole: Option<Session>,
+    /// The queue there on its way here, and the one that was asked for last.
+    asking: Option<rest::Fetch>,
+    asked: String,
     lost: bool,
     /// What is shown of it is playing; None: nothing is shown of it yet.
     shown: Option<bool>,
@@ -449,6 +466,8 @@ struct Desk {
     /// played when they were looked through last.
     sought: Vec<Sought>,
     sought_on: Option<String>,
+    filling: Option<rest::Filling>,
+    given: VecDeque<rest::Given>,
     remote: Option<Remote>,
     went_on: Option<WentOn>,
     left: bool,
@@ -594,6 +613,8 @@ impl Link {
             settling: None,
             sought: Vec::new(),
             sought_on: None,
+            filling: None,
+            given: VecDeque::new(),
             remote: None,
             went_on: None,
             left: false,
@@ -997,7 +1018,11 @@ impl Desk {
             volume: self.remote.as_ref().filter(|r| !r.lost).map_or(-1, |r| r.volume.shown),
             watched: !self.watchers.is_empty(),
             pairing: self.pairing.clone(),
-            busy: self.handing.is_some() || self.pair.is_some() || self.files_move() || self.sign_ins_move(),
+            busy: self.handing.is_some()
+                || self.filling.as_ref().is_some_and(rest::Filling::waits)
+                || self.pair.is_some()
+                || self.files_move()
+                || self.sign_ins_move(),
             parcels: self.parcels.iter().map(|p| p.shown.clone()).collect(),
             problem: self.problem.clone(),
             passing: self.passing.clone(),
@@ -1084,6 +1109,11 @@ impl Desk {
             Due::Tick => self.tick(),
             Due::Settle => self.settle(),
             Due::LookAgain => self.look_again(),
+            Due::Fill => self.fill(),
+            Due::PutIn => self.put_in(),
+            Due::Rest => self.give_now(),
+            Due::Given => self.forget_given(),
+            Due::AskWhole => self.ask_whole(),
             Due::ParcelLost => self.parcels_lost(),
             Due::PassExpired => self.pass_expired(),
             Due::PassUnsure => self.pass_unsure(),

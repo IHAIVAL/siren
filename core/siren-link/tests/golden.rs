@@ -3,7 +3,9 @@
 use siren_golden::{Value, check, check_steps, json, list, long, text, without_empty};
 use siren_link::hub::{Heard, Hub, Out};
 use siren_link::seal::Seal;
-use siren_link::session::{BEFORE, List, Now, SharedQueue, device, mixed, spotify, spotify_list, track, view, window};
+use siren_link::session::{
+    BEFORE, List, Now, SharedQueue, device, mixed, part, spotify, spotify_list, track, view, window,
+};
 use siren_link::wire::{MAX_SONGS, Owner, Peer, Session, Song, playback_moved};
 use siren_link::{code, pair};
 use siren_play::song::PhoneSong;
@@ -90,6 +92,7 @@ fn session(v: &Value) -> Session {
         songs: list(v, "songs", song),
         index: whole(v, "index", 0),
         picked: Vec::new(),
+        whole: None,
         position_ms: long(v, "positionMs"),
         playing: v["playing"] == true,
         shuffle: v["shuffle"] == true,
@@ -404,12 +407,14 @@ fn sessions() {
     });
     check("link/session-spotify-list", |v| {
         let uris = list(v, "uris", |u| u.as_str().unwrap().to_owned());
-        json_of(spotify_list(
+        let s = spotify_list(
             some(v, "contextUri").as_deref(),
             &uris,
             long(v, "index") as i32,
             now(v, &text(v, "device")),
-        ))
+        );
+        // (the whole list; what goes in one message is as it was)
+        json_of(s.map(|s| part(&s, MAX_SONGS, BEFORE)))
     });
 }
 
@@ -490,7 +495,9 @@ impl Talk {
                 | Heard::Parcel { .. }
                 | Heard::Acct { .. }
                 | Heard::AcctDone { .. }
-                | Heard::Went { .. } => unreachable!(),
+                | Heard::Went { .. }
+                | Heard::Ask { .. }
+                | Heard::Songs { .. } => unreachable!(),
             },
         })
     }

@@ -24,6 +24,7 @@
     <string name="link_hand_failed">Couldn\'t start on %1$s.</string>
     <string name="link_nothing_playable">None of these songs can play on this device.</string>
     <string name="link_songs_missing">Songs that can\'t play on this device now: %1$d. They keep their places in the queue and are skipped.</string>
+    <string name="link_queue_cut">The queue is long, so %1$d of its %2$d songs went over.</string>
     <string name="link_lost">%1$s can\'t be reached. Press play to go on here.</string>
     <string name="link_came_back">Couldn\'t play it on %1$s, so it goes on here.</string>
     <string name="link_not_there">%1$s can\'t play this song.</string>

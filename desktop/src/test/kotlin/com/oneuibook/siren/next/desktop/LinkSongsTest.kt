@@ -138,6 +138,27 @@ class LinkSongsTest : TwoSirens() {
         until("it is passed over") { desk.now == "노래 3" && desk.sounds }
     }
 
+    /** User's spec 01-02: a hand-over carried 200 songs, and the others were gone from both devices. */
+    @Test fun `a long queue is all there on the other device, and one too long to be kept says how much of it went`() {
+        pair()
+        fun far(n: Int) = (1..n).map { LocalSong.lent("net.link.x1x1x1x1x1.$it", "먼 곡 $it", "없는 가수", "", 60_000, "")!! }
+        fun songs(app: PcApp) = app.local.brain.phoneQueue().songs.map { it.title }
+        for ((n, there) in listOf(450 to 450, 2_100 to 2_000)) {
+            told.clear()
+            val list = listOf(laptop.sorted[0]) + far(n - 1)
+            ui { laptop.play.playLocal(list, 0) }
+            until("it plays here") { laptop.sounds }
+            ui { laptop.link.hand(peer(laptop)!!) }
+            until("it goes on there") { desk.sounds }
+            until("with all of them") { songs(desk).size == there }
+            assertEquals(list.take(there).map { it.title }, songs(desk))
+            val word = desk.getString(R.string.link_queue_cut, 2_000, 2_100)
+            assertEquals(if (there < n) 1 else 0, told.count { it == word })
+            ui { laptop.link.giveBack() }
+            until("it is back") { !laptop.link.remote.on && laptop.sounds && songs(laptop).size == there }
+        }
+    }
+
     @Test fun `files sent there are kept there with their words and picture, one it has is not sent`() {
         pair()
         val mine = laptop.sorted

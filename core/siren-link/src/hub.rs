@@ -7,8 +7,8 @@ use crate::acct;
 use crate::random;
 use crate::seal::{Replay, Seal, in_time};
 use crate::wire::{
-    ACCT, ACCT_DONE, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer, STATE,
-    Session, TAKE, WANT, WATCH, WENT, valid_id,
+    ACCT, ACCT_DONE, ASK, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer,
+    Piece, SONGS, STATE, Session, TAKE, WANT, WATCH, WENT, valid_id,
 };
 use siren_text::json::{Object, Value, object};
 use siren_text::web::mime_base64;
@@ -72,6 +72,18 @@ pub enum Heard {
     State {
         from: Peer,
         session: Session,
+    },
+    /// It wants `n` songs of this device's queue `q`, from the `at`-th on.
+    Ask {
+        from: Peer,
+        q: String,
+        at: usize,
+        n: usize,
+    },
+    /// Songs of its queue; none: it does not know that queue any more.
+    Songs {
+        from: Peer,
+        piece: Piece,
     },
     Watch {
         from: Peer,
@@ -283,6 +295,16 @@ impl Hub {
                 from,
                 session: session()?,
             },
+            ASK => Heard::Ask {
+                from,
+                q: Some(short("q")).filter(|q| !q.is_empty())?,
+                at: usize::try_from(o.int("from", 0)).ok()?,
+                n: usize::try_from(o.int("count", 0)).ok()?,
+            },
+            SONGS => Heard::Songs {
+                from,
+                piece: Piece::read(&o)?,
+            },
             WATCH => Heard::Watch {
                 from,
                 on: o.bool("on", false),
@@ -377,6 +399,18 @@ impl Hub {
 
     pub fn state(&mut self, to: &str, s: &Session, now: i64) -> bool {
         self.send(to, STATE, Object::new().put("s", s.json()), now)
+    }
+
+    pub fn ask(&mut self, to: &str, q: &str, from: usize, n: usize, now: i64) -> bool {
+        let body = Object::new()
+            .put("q", q)
+            .put("from", from as i64)
+            .put("count", n as i64);
+        self.send(to, ASK, body, now)
+    }
+
+    pub fn songs(&mut self, to: &str, p: &Piece, now: i64) -> bool {
+        self.send(to, SONGS, p.json(), now)
     }
 
     pub fn watch(&mut self, to: &str, on: bool, now: i64) -> bool {
@@ -517,6 +551,7 @@ mod tests {
             songs: vec![song],
             index: 0,
             picked: Vec::new(),
+            whole: None,
             position_ms: 30_000,
             playing: true,
             shuffle: false,

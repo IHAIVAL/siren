@@ -263,6 +263,11 @@ pub enum LinkNote {
     Missing {
         songs: u32,
     },
+    /// The queue is too long to be kept there whole: so many songs went over, of so many.
+    Cut {
+        kept: u32,
+        total: u32,
+    },
     Lost {
         name: String,
     },
@@ -429,11 +434,14 @@ impl link::Shell for Around {
         self.0.resolve(what, name.into())?.socket()
     }
     fn say(&self, n: link::Note) {
+        let count = |n| u32::try_from(n).unwrap_or(u32::MAX);
         self.0.say(match n {
             link::Note::HandFailed(name) => LinkNote::HandFailed { name },
             link::Note::NothingPlayable => LinkNote::NothingPlayable,
-            link::Note::Missing(n) => LinkNote::Missing {
-                songs: u32::try_from(n).unwrap_or(u32::MAX),
+            link::Note::Missing(n) => LinkNote::Missing { songs: count(n) },
+            link::Note::Cut(kept, total) => LinkNote::Cut {
+                kept: count(kept),
+                total: count(total),
             },
             link::Note::Lost(name) => LinkNote::Lost { name },
             link::Note::CameBack(name) => LinkNote::CameBack { name },

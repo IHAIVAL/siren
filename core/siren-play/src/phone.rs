@@ -371,7 +371,7 @@ impl Brain {
         self.phone_play_as(list, idx, key, title, shuffled, None);
     }
 
-    /// The same; `order`: it came from another device in this one, and is as shuffled here as it was there.
+    /// The same; `order`: it came from another device in this one.
     pub(crate) fn phone_play_as(
         &mut self,
         list: Vec<Arc<PhoneSong>>,
@@ -385,7 +385,8 @@ impl Brain {
         if !self.mixed.dispatching {
             self.came = None;
         }
-        if let Some(on) = order.map(|o| o.shuffle).or(shuffled.then_some(true)) {
+        let as_there = order.and_then(|o| o.shuffle);
+        if let Some(on) = as_there.or(shuffled.then_some(true)) {
             self.store.update(|s| s.shuffle = on);
         }
         self.phone.source = context_of(key, title, &first.art, list.len());
@@ -398,10 +399,9 @@ impl Brain {
         self.phone.queue = Arc::new(list);
         if let Some(o) = order {
             self.came = Some(Came::new(self.phone.queue.iter().map(|s| s.track_id()), o));
-            return self.phone_start(0, true);
         }
         // (the app's queue gives its songs in the order they play)
-        if self.mixed.dispatching {
+        if as_there.is_some() || self.mixed.dispatching {
             return self.phone_start(0, true);
         }
         if shuffled
