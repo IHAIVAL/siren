@@ -7,5 +7,10 @@
         <receiver
             android:name=".rest.DormantAlarm"
             android:exported="false" />
+        <!-- Settings > 디버그 > 버즈 진단, sign 4 (output/BudsTrial.kt): a card with a playback service, for three seconds -->
+        <service
+            android:name=".output.BudsTrialService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

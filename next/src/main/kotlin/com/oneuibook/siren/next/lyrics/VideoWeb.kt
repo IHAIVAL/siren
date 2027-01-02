@@ -64,7 +64,10 @@ object VideoWeb {
             val backlog = AtomicInteger()
             val stop = java.util.concurrent.atomic.AtomicBoolean()
             val holder = arrayOfNulls<WebView>(1)
-            VideoOcr.MAIN.post { holder[0] = open(a, videoId, stepMs, q, backlog, stop)?.also { com.oneuibook.siren.next.ci.WebPages.opened(com.oneuibook.siren.next.ci.WebPages.YOUTUBE) } }
+            VideoOcr.MAIN.post { holder[0] = open(a, videoId, stepMs, q, backlog, stop)?.also {
+                com.oneuibook.siren.next.ci.WebPages.opened(com.oneuibook.siren.next.ci.WebPages.YOUTUBE)
+                com.oneuibook.siren.next.playback.EventLogs.buds.add("lyric video page started, muted")
+            } }
             var frames = 0
             try {
                 while (true) {

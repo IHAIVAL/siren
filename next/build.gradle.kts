@@ -95,6 +95,8 @@ android {
     sourceSets.getByName("debug").manifest.srcFile("src/testapp/AndroidManifest.xml")
     // (and its gray launcher icon, user 12-23)
     sourceSets.getByName("debug").res.srcDir("src/testapp/res")
+    // (and the small clip of 버즈 진단)
+    sourceSets.getByName("debug").assets.srcDir("src/testapp/assets")
 
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {
@@ -137,6 +139,7 @@ android {
     }
     sourceSets.getByName("fast").manifest.srcFile("src/testapp/AndroidManifest.xml")
     sourceSets.getByName("fast").res.srcDir("src/testapp/res")
+    sourceSets.getByName("fast").assets.srcDir("src/testapp/assets")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

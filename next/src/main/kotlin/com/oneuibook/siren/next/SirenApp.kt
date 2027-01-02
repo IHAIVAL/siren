@@ -550,8 +550,12 @@ class SirenApp : Application() {
         runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: Context, i: android.content.Intent) {
-                    if (i.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY && !ownSwitch())
-                        play.onNoisy(prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true) || (pipe.plays.value && wired.pausesUnplugged))
+                    if (i.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY && !ownSwitch()) {
+                        val pauses = prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true) || (pipe.plays.value && wired.pausesUnplugged)
+                        val sounds = store.value.let { it.playback.playing && !it.output.remote }
+                        com.oneuibook.siren.next.playback.EventLogs.buds.add("headphones gone" + if (!sounds) ", nothing playing here" else if (pauses) ", paused" else ", plays on (setting off)")
+                        play.onNoisy(pauses)
+                    }
                 }
             }, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         }
@@ -626,6 +630,7 @@ class SirenApp : Application() {
         videos = com.oneuibook.siren.next.ytm.PhoneVideos.of(this, prefs)
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
+        com.oneuibook.siren.next.playback.BudsSigns.listen(this)
         routes.localSong = { store.value.track?.id?.source?.phonePlayer == true }
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
         browse = com.oneuibook.siren.next.browse.BrowseModel(
