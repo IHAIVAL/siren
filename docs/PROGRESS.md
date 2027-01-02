@@ -2,8 +2,6 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
-## 오른쪽 패널의 가사도 대기열과 같은 바탕에 (2027-01-02, 브랜치 `claude/project-thread-xmi8vx`, 27.0102.2 다음 빌드용)
-
 ## 곡 정보와 대기열을 올렸을 때 커버의 가운데가 보임 (2027-01-02, 27.0102.2 다음 빌드용)
 
 사용자 "모바일 곡정보 올릴때 축소되는거", "앨범아트가 전체가 보이는건 아니잖아? 근데 위부터 보이니까 어색해서". 새 라이브러리, 권한, 문자열, 버전 올림 없음. **실기기에서 본 적 없고 아직 빌드에 없음.**
@@ -16,17 +14,10 @@
 - 테스트: `LayoutTest.theCoverShowsItsMiddleOverTheSheet`, `SheetLookTest.aClipsMiddleComesOverTheSheet`(옛 규칙에서 둘 다 실패). "윗변이 화면 맨 위"를 적어 둔 `LayoutTest.theSheetCoversTheLowerTwoThirds…`와 `SheetLookTest.aClipsOwnTopComesToTheTop`(이름도 바뀜)은 새 규칙으로 고침.
 - [실기기] 곡 정보와 대기열을 천천히 올렸다 내리기(커버가 튀지 않는지), Canvas가 있는 곡과 움직이는 커버인 곡에서도.
 
-## 27.0102.2: 모은 테스트 빌드, 준비 중 (27.0102.1 `c9db4e07b` 위, 브랜치 `claude/project-thread-awcdnj`)
+## 오른쪽 패널의 가사 배경은 앨범색 그대로 (2027-01-02, 27.0102.2 다음 빌드용으로 합쳤던 것을 뺌)
 
-사용자가 그림을 보고 18:19 KST "ㅇㅇ 바꾸자". **실기기에서 본 적 없음.** 그림: 프로젝트 파일 `lyrics-ground/`.
-- 사용자 17:33 KST "가사에만 배경이 깔려서 다른 창처럼 나오고 다음 재생은 테두리 컬러랑 같잖아". 태블릿과 펼친 폴드 가로의 오른쪽 패널에서 26.1229.1의 앨범색 카드(`SidePane.OnAlbum`)를 뺌. 글자는 테마의 색(`LocalInk`), 손잡이를 끄는 동안 흐려지는 것은 그대로.
-- 26.1229.1 전의 모습으로 돌아가는 것임(사용자 12-29 "가사 배경 그냥 도로 앨범색으로"). 그때 무엇이 싫었는지는 적힌 것이 없음.
-- 그린 그림에서 잰 대비(어두운 테마, 보라색 커버 한 장): 부르는 글자 6.1 → 10.3, 지나간 줄 3.8 → 3.8, 다음 줄 1.7 → 1.9. 그림(3.0, 1.7)보다 조금 밝게 한 것: 어두운 테마의 이 패널에서만 부르지 않는 줄의 세기 0.4 → 0.5(`LyricsPage.others`, 가사 라이브러리의 `inactiveAlpha`).
-- PC의 오른쪽 가사는 `h2ucww`와 새 디자인(`95gffw`) 모두 이미 바탕 위라 고치지 않음.
-- 테스트: 새로 `SidePaneShellTest.theLyricsStandOnTheQueuesGround`(대기열 ↔ 가사의 매 프레임에 바탕이 그대로인지. 고치기 전 코드에서 실패함). 그 클래스 14개 통과.
-
-[실기기]
-- [ ] 태블릿, 펼친 폴드 가로: 가사와 대기열을 오가기, 밝은 테마, 다음 줄이 읽히는지
+사용자 20:44 KST "야 가사배경 바꾸지 마", 20:45 "있어야 이쁘재 역시". 18:19에 고른 "대기열과 같은 바탕"(`claude/project-thread-xmi8vx` `c900914b2`)을 되돌림: 앨범색 카드(`SidePane.OnAlbum`)와 흰 글자, 부르지 않는 줄의 세기 0.4, 그 변경에만 딸린 테스트 `SidePaneShellTest.theLyricsStandOnTheQueuesGround`와 `LyricsPage.others`, `KaraokeLyricsView.inactiveAlpha`. 어느 빌드에도 나간 적 없음. 다시 제안하지 않음.
+남긴 것: 같은 파일의 손잡이와 아래로 밀어 닫기(`claude/project-thread-mgu4bj`). 그 브랜치의 파일과 똑같음.
 
 ## 27.0102.3: 버즈가 두 기기를 오가던 것, 조용한 기기가 멈춤 신호를 넘기던 길을 막음 (2027-01-02, 브랜치 `claude/project-thread-pziihy`, `claude/project-thread-awcdnj` `ae136d8b6` 위)
 
