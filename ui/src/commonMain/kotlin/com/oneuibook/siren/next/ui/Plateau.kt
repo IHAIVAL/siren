@@ -8,6 +8,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
@@ -48,6 +50,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -254,7 +257,7 @@ fun Plateau(
     Box(
         Modifier.goes { at().box }.ciMark("plateau")
             // the plateau takes its touches (none reach the cover); folded, a tap is the folded card's
-            .pointerInput(Unit) { detectTapGestures { beside() } },
+            .pointerInput(Unit) { stillTap { beside() } },
     ) {
         // (the card's face: the whole box, but for the raised block, where it starts under the lyric line: rows.face)
         val face0 = { rows.face.coerceIn(0f, shape.box.h - 1f) }
@@ -789,7 +792,7 @@ private fun Label(text: String, item: () -> PlateauRows.Item, color: () -> Color
     val sp by live { item().textSp }
     val style = TextStyle(fontSize = sp.sp, fontWeight = weight, shadow = shadow, textAlign = align)
     // (a finger's alone: a screen reader and the keyboard have the text itself)
-    @Composable fun Touch(textW: () -> Float) { if (onTap != null && takes && goes != 0) { val go by androidx.compose.runtime.rememberUpdatedState(onTap); Box(Modifier.goes { touch(textW()) }.pointerInput(Unit) { detectTapGestures { go() } }) } }
+    @Composable fun Touch(textW: () -> Float) { if (onTap != null && takes && goes != 0) { val go by androidx.compose.runtime.rememberUpdatedState(onTap); Box(Modifier.goes { touch(textW()) }.pointerInput(Unit) { stillTap { go() } }) } }
     if (flow) {
         // (user 12-13 "제목 길때 스크롤이 없네": the line's whole width against its row's; one that fits is drawn as before)
         val d = density()
@@ -829,6 +832,18 @@ private fun Label(text: String, item: () -> PlateauRows.Item, color: () -> Color
     }
     BasicText(text, at.scaled(item, align), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, color = color)
     Touch { item().box.w }
+}
+
+/** A press let go where it was: a finger that slid is none, however far its place goes on beside it (a swipe along the play bar). */
+private suspend fun PointerInputScope.stillTap(act: () -> Unit) = awaitEachGesture {
+    val down = awaitFirstDown()
+    down.consume()
+    while (true) {
+        val e = awaitPointerEvent()
+        val c = e.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+        if (c.isConsumed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+        if (!c.pressed) { c.consume(); act(); return@awaitEachGesture }
+    }
 }
 
 /** A keyboard's alone, where a finger has another place for it: Enter and Space do [act]. */
