@@ -40,7 +40,7 @@ abstract class SidewaysPages : SmallMotionRig() {
         f.ok("/playlists/p1/items?limit=50", JSONObject().put("items", items).toString())
     }
 
-    protected fun openAlbum() = show(Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/al_t1")().body))).first())
+    protected fun openAlbum(id: String = "al_t1") = show(Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/$id")().body))).first())
     protected fun openList() = show(Items.of(JSONArray().put(Fixtures.playlist("p1", "드라이브"))).first())
     private fun show(item: com.oneuibook.siren.next.browse.BrowseItem) {
         // (a window of two panes opens the player beside the pages by itself)
@@ -89,8 +89,12 @@ class SidewaysAlbumTest : SidewaysPages() {
         openAlbum(); page("unfolded, album", 7); openList(); page("unfolded, playlist", 7)
         device("tablet", 1400f, 876f); resize(1400f, 876f)
         openAlbum(); page("tablet, album", 9)
-        // (its songs' column is wide: the artists in a column of their own, as on the wide page)
-        assertTrue("the artists' column: ${words("IVE")}", words("IVE").size > 3)
+        // (its songs' column is wide: the artists in a column of their own, as on the wide page, where they are others than the album's)
+        val many = (1..SONGS).map { Fixtures.track("t$it", "Song number $it", "Guest", "al_t2") }
+        f.ok("/albums/al_t2", Fixtures.album("al_t2", "Album of Guests", "IVE").put("tracks", JSONObject(Fixtures.page(*many.toTypedArray()))).toString())
+        openAlbum("al_t2")
+        for (i in 1..4) { val name = song(i)!!; val by = words("Guest").filter { abs(it.cy - name.cy) < 2f }; assertTrue("the artists' column: $name $by", by.size == 1 && by[0].l >= name.r && by[0].l > w * 0.6f) }
+        openAlbum()
         turned()
     }
 

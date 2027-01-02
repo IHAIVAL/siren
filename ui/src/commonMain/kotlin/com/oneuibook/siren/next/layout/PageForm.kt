@@ -131,8 +131,7 @@ object SidePage {
     }
 
     /**
-     * The cover over the songs in a page [w] wide, by how far under it ([top], the status bar's part of that) there is room over the bottom bar ([room], null: not
-     * asked): from edge to edge; in a window so low that the names [names] high and the buttons would be out of sight (a pop-up of 860 × 500, 2027-01-02: nothing
+     * The cover over the songs in a page [w] wide, by the room it has over the bottom bar ([room], null: not asked), with the status bar's [top] in it: from edge to edge; in a window so low that the names [names] high and the buttons would be out of sight (a pop-up of 860 × 500, 2027-01-02: nothing
      * but the cover until it was scrolled) as large as leaves them in it, in the middle, standing off the page as it does beside them. [small]: 0 the one, 1 the other;
      * between the two over [SMALL_OVER] of the window's height, so that nothing jumps as one is drawn larger.
      */
@@ -149,22 +148,22 @@ object SidePage {
     private const val BUTTONS_UNDER = 16f
     /** So much of the head out of sight is no reason for a smaller cover (the folds' halves with a name in two lines, larger letters), and over so much more it gets to be one; its room to the names, the buttons' to the bar, its least side. */
     private const val SMALL_FROM = 90f
-    private const val SMALL_OVER = 40f
+    private const val SMALL_OVER = 50f
     private const val SMALL_NAMES = 12f
     private const val SMALL_FOOT = 12f
     private const val SMALL_LEAST = 120f
 
     /**
      * An album's head over its songs ([PageForm.NARROW]) in a page [w] wide: the cover from edge to edge ([OverCover]), the names (their
-     * widest line [namesW]) and the buttons ([rowW]) in the middle, then the notes and a thin line [line] high. [lead]: how far
-     * down the page all of it starts ([com.oneuibook.siren.next.browse.coverLead]); [room], [top]: over the bottom bar, and under the status bar, from there.
+     * widest line [namesW]) and the buttons ([rowW]) in the middle, then the notes and a thin line [line] high.
+     * [room], [top]: as [OverCover] has them.
      */
-    fun over(w: Float, namesW: Float, names: Float, rowW: Float, note: Float, line: Float, lead: Float = 0f, room: Float? = null, top: Float = 0f): HeadSpots {
+    fun over(w: Float, namesW: Float, names: Float, rowW: Float, note: Float, line: Float, room: Float? = null, top: Float = 0f): HeadSpots {
         val cover = OverCover(w, names, room, top)
-        val namesY = lead + cover.under
+        val namesY = cover.under
         val rowY = namesY + names + BUTTONS_UNDER
         val noteY = rowY + ROW_H + 10f
-        return HeadSpots(Box.square((w - cover.side) / 2f, lead + cover.y, cover.side), ROUND * cover.small, LIFT * cover.small, 1f - cover.small, (w - namesW) / 2f, namesY, Box.ltwh((w - rowW) / 2f, rowY, rowW, ROW_H), OVER_GAP, 1f,
+        return HeadSpots(Box.square((w - cover.side) / 2f, cover.y, cover.side), ROUND * cover.small, LIFT * cover.small, 1f - cover.small, (w - namesW) / 2f, namesY, Box.ltwh((w - rowW) / 2f, rowY, rowW, ROW_H), OVER_GAP, 1f,
             if (note > 0f) Box.ltwh(0f, noteY, w, note) else null, noteY + note + 4f + line + 6f)
     }
 
