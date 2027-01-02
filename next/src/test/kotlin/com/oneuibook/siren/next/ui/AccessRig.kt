@@ -37,7 +37,7 @@ abstract class AccessRig : SmallMotionRig() {
         n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text },
         n.config.getOrNull(SemanticsProperties.EditableText)?.text).joinToString(" ").trim()
 
-    private fun tags(n: SemanticsNode): String {
+    protected fun tags(n: SemanticsNode): String {
         var at: SemanticsNode? = n; var up = 0
         while (at != null && up < 6) { at.config.getOrNull(SemanticsProperties.TestTag)?.let { return if (up == 0) it else "in $it" }; at = at.parent; up++ }
         return ""
