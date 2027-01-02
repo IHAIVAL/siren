@@ -67,6 +67,8 @@ struct Device {
     link: OnceLock<Arc<Link>>,
     timers: Mutex<Vec<(i64, u64)>>,
     log: Mutex<Vec<String>>,
+    /// The lines for the self-test's record.
+    record: Mutex<Vec<String>>,
     secret: Mutex<Option<Vec<u8>>>,
     allowed: AtomicBool,
     on_screen: AtomicBool,
@@ -240,6 +242,9 @@ impl Shell for Of {
     }
     fn say(&self, n: Note) {
         self.get().note(format!("say {n:?}"));
+    }
+    fn log(&self, line: String) {
+        self.get().record.lock().unwrap().push(line);
     }
     fn changed(&self) {}
     fn file(&self, id: &str) -> Option<PhoneSong> {
@@ -520,6 +525,7 @@ impl World {
             link: OnceLock::new(),
             timers: Mutex::default(),
             log: Mutex::default(),
+            record: Mutex::default(),
             secret: Mutex::new(Some(SECRET.to_vec())),
             allowed: AtomicBool::new(false),
             on_screen: AtomicBool::new(true),
@@ -5597,6 +5603,9 @@ fn a_song_picked_by_hand_on_a_remote_is_never_another_one() {
     handed(&w, &a, &b);
     a.log();
     b.log();
+    for d in [&a, &b] {
+        d.record.lock().unwrap().clear();
+    }
     let list = || {
         vec![
             file(4, "song4", "nobody", 200_000),
@@ -5629,6 +5638,19 @@ fn a_song_picked_by_hand_on_a_remote_is_never_another_one() {
         "what played plays on"
     );
     assert!(a.link().is_remote());
+    // and the self-test's record tells each step: what was picked, where it went, what came of it
+    let told = |d: &Device| std::mem::take(&mut *d.record.lock().unwrap());
+    assert_eq!(
+        told(&a),
+        [
+            "link pick \"song5\" (local) row 2 of 3: sent to tabt",
+            "link pick \"song5\" (local) row 2 of 3: tabt says it can't play it"
+        ]
+    );
+    assert_eq!(
+        told(&b),
+        ["link a remote's pick \"song5\" (local) row 2 of 3: its song can't play here, refused"]
+    );
 
     // the play button
     pick(0, false);
@@ -5637,6 +5659,13 @@ fn a_song_picked_by_hand_on_a_remote_is_never_another_one() {
     assert!(b.store.with(|s| s.is_on("ytm:bbcdefghijk")));
     assert!(says(&a).is_empty());
     assert_eq!(says(&b), ["say Missing(2)"]);
+    assert_eq!(told(&a), ["link pick \"song4\" (local) row 1 of 3: sent to tabt"]);
+    assert_eq!(
+        told(&b),
+        [
+            "link a remote's pick \"song4\" (local) row 1 of 3: begins row 3 \"群青\" as ytm:bbcdefghijk, 2 can't play here"
+        ]
+    );
 }
 
 /// A remote that has none of the files plays the other device's own files there: a row of the list and its play button,
@@ -5682,4 +5711,75 @@ fn a_remote_without_the_files_plays_the_other_devices_own_files_there() {
         }
     }
     assert!(a.log().iter().all(|l| l == "empty"), "nothing plays in the hand");
+}
+
+/// A list with songs of three sources started from a remote: the device playing has the whole list from the song picked,
+/// the remote shows its song and what comes next, and next, previous, seek, repeat and shuffle all go there and show here.
+#[test]
+fn a_list_of_several_sources_started_on_a_remote_is_driven_and_shown_there() {
+    let (w, a, b, _) = three();
+    has_its_own(&b);
+    w.pump();
+    a.link().attach(a.peer(&b.id));
+    w.pass(250, &[&a, &b]);
+    a.log();
+    b.log();
+    let e = |source: &str, id: &str, uri: &str, title: &str, dev: &str| Entry {
+        source: source.into(),
+        id: id.into(),
+        uri: uri.into(),
+        title: title.into(),
+        artist: "nobody".into(),
+        duration_ms: 200_000,
+        dev: dev.into(),
+        ..Entry::default()
+    };
+    let songs = vec![
+        e("ytm", "abcdefghijk", "ytm:abcdefghijk", "Idol", ""),
+        e("spotify", "a", "spotify:track:a", "First", ""),
+        e("local", "2", "", "song2", &b.id),
+        e("ytm", "bbcdefghijk", "ytm:bbcdefghijk", "群青", ""),
+    ];
+    a.link().far(Far::Queue {
+        songs,
+        at: Place {
+            kind: PlaceKind::Playlist,
+            name: "섞인 목록".into(),
+            ..Place::none()
+        },
+        index: 1,
+        shuffled: false,
+    });
+    w.pump();
+    looked(&w, &b, "list");
+    assert_eq!(
+        b.log(),
+        ["list Playlist 섞인 목록 [\"abcdefghijk\", \"a\", \"2\", \"bbcdefghijk\"] from 1 at 0"]
+    );
+    w.pass(250, &[&a, &b]);
+    let shown = a.store.get();
+    assert_eq!(shown.track.as_ref().map(|t| &*t.title), Some("First"));
+    let next: Vec<&str> = shown.up_next.iter().map(|t| &*t.title).collect();
+    assert_eq!(
+        next,
+        ["song2", "群青"],
+        "what comes next there is shown here, a file of that device too"
+    );
+    assert_eq!((shown.output.kind, &*shown.output.name), (OutputKind::Siren, "탭 S10+"));
+    assert_eq!(shown.context.name, "섞인 목록");
+
+    for what in [Far::Next, Far::Previous, Far::Seek(42_000), Far::Repeat, Far::Shuffle] {
+        a.link().far(what);
+        w.pass(250, &[&a, &b]);
+    }
+    let pressed: Vec<String> = b.log().into_iter().filter(|l| !l.starts_with("say")).collect();
+    assert_eq!(pressed, ["Next", "Previous", "Seek(42000)", "Repeat", "Shuffle"]);
+    let (there, here) = (b.store.get(), a.store.get());
+    assert!(there.shuffle && here.shuffle);
+    assert_eq!(here.repeat, there.repeat);
+    assert!(here.playback.position_at(w.ms.load(SeqCst)) >= 42_000);
+    assert!(
+        a.link().is_remote() && a.log().iter().all(|l| l == "empty"),
+        "nothing of it happens in the hand"
+    );
 }
