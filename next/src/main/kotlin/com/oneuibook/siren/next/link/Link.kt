@@ -289,9 +289,10 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     }
 
     /** What the device whose song [s] is, is called. */
-    fun lenderName(s: LocalSong): String? = s.lender?.let { id ->
+    fun lenderName(s: LocalSong): String? = s.lender?.let(::nameOf)
+
+    private fun nameOf(id: String): String? =
         peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) ?: known.all.value.firstOrNull { it.id == id }?.name
-    }
 
     /** [s] can't be had: its device is not in reach. True: said; false: it is no other device's song. */
     fun sayAway(s: LocalSong): Boolean {
@@ -402,6 +403,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             is LinkNote.Lost -> app.getString(R.string.link_lost, n.name)
             is LinkNote.CameBack -> app.getString(R.string.link_came_back, n.name)
             is LinkNote.NotThere -> app.getString(R.string.link_not_there, n.name)
+            is LinkNote.AwayThere -> app.getString(R.string.link_song_away, nameOf(n.owner) ?: app.getString(R.string.sig_away_other))
             is LinkNote.Added -> app.getString(if (n.next) R.string.play_next_added else R.string.added_to_queue)
             is LinkNote.NotAdded -> app.getString(R.string.link_not_added, n.name)
             is LinkNote.NeedsNew -> app.getString(R.string.link_needs_new, n.name)

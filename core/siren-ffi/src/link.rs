@@ -301,6 +301,10 @@ pub enum LinkNote {
     NotThere {
         name: String,
     },
+    /// The same, since the device with its file, `owner`'s id, is not in reach.
+    AwayThere {
+        owner: String,
+    },
     /// Songs put into its queue from here are in it.
     Added {
         next: bool,
@@ -505,6 +509,7 @@ impl link::Shell for Around {
             link::Note::Lost(name) => LinkNote::Lost { name },
             link::Note::CameBack(name) => LinkNote::CameBack { name },
             link::Note::NotThere(name) => LinkNote::NotThere { name },
+            link::Note::AwayThere(owner) => LinkNote::AwayThere { owner },
             link::Note::Added(next) => LinkNote::Added { next },
             link::Note::NotAdded(name) => LinkNote::NotAdded { name },
             link::Note::NeedsNew(name) => LinkNote::NeedsNew { name },

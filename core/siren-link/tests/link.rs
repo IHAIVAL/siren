@@ -5719,6 +5719,53 @@ fn a_remote_without_the_files_plays_the_other_devices_own_files_there() {
     assert!(a.log().iter().all(|l| l == "empty"), "nothing plays in the hand");
 }
 
+/// A song picked on a remote whose file is on a third device that is away: the remote names that one, not the one playing.
+#[test]
+fn a_remote_says_which_device_a_song_it_picked_is_on_when_that_is_away() {
+    let (w, a, b, c) = three();
+    handed(&w, &a, &b);
+    let e = |n: i32, dev: &str| {
+        Arc::new(Entry {
+            source: "local".into(),
+            id: format!("net.link.{dev}.{n}"),
+            title: format!("song{n}"),
+            artist: "nobody".into(),
+            duration_ms: 200_000,
+            dev: dev.into(),
+            ..Entry::default()
+        })
+    };
+    w.cut(&c);
+    w.pass(QUIET_MS + STATE_EVERY_MS, &[&a, &b]);
+    a.log();
+    b.log();
+    for (dev, said) in [
+        (&c.id, format!("say AwayThere(\"{}\")", c.id)),
+        // (the playing device's own file that is gone: that one can't play it)
+        (&b.id, "say NotThere(\"탭 S10+\")".into()),
+    ] {
+        let p = Playlist {
+            id: "p1".into(),
+            tracks: (1..=3).map(|i| e(i, dev)).collect(),
+            ..Playlist::default()
+        };
+        assert!(a.link().play_shared(p, 1, false));
+        w.pump();
+        b.until("it is looked for", |b| {
+            b.record
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|l| l.contains("refused") || l.contains("nothing of it"))
+        });
+        w.pump();
+        w.pass(250, &[&a, &b]);
+        assert_eq!(a.log(), [said]);
+        assert_eq!(b.log(), ["say NothingPlayable"], "nothing starts there");
+        b.record.lock().unwrap().clear();
+    }
+}
+
 /// A list with songs of three sources started from a remote: the device playing has the whole list from the song picked,
 /// the remote shows its song and what comes next, and next, previous, seek, repeat and shuffle all go there and show here.
 #[test]
