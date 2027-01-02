@@ -1101,10 +1101,12 @@ fn film(s: &Arc<Streams>, w: FilmWant) -> Result<(Picture, Range), String> {
     s.film(VID, &w, &at_once(), &Arc::default())
 }
 
-/// 720p of [VIDEO] at 60 s: its bytes before the range the song is at.
+/// 720p of [VIDEO] at 60 s: its bytes before the range the song is at; and at 75 s, where it is looked at.
 const AT_MINUTE: i64 = 21_065_325 * 60_000 / 225_749 / CHUNK * CHUNK;
+const LOOKED_AT: i64 = 21_065_325 * 75_000 / 225_749 / CHUNK * CHUNK;
 
-/// The first range and the one the song is at come with the address, and reading them fetches neither again.
+/// The first range, the one the song is at and the one past the first minute come with the address, and reading them
+/// fetches none again.
 #[test]
 fn a_picture_opens_where_the_song_is() {
     let (f, s) = made(false, |_| film_answer());
@@ -1115,7 +1117,7 @@ fn a_picture_opens_where_the_song_is() {
     let (p, range) = film(&s, w).unwrap();
     assert_eq!((p.step(), p.at.itag, range.size()), (720, 136, 21_065_325));
     let asked: Vec<i64> = f.fetched().iter().map(|a| a.1).collect();
-    assert_eq!(asked, [0, AT_MINUTE]);
+    assert_eq!(asked, [0, AT_MINUTE, LOOKED_AT]);
     range.read(0, 100).unwrap();
     assert_eq!(f.fetched(), []);
     range.read(AT_MINUTE + 10, 100).unwrap();
@@ -1151,6 +1153,38 @@ fn a_picture_refused_leaves_the_sound_alone() {
     f.fetched();
     let (p, _) = film(&s, want(1080, 607)).unwrap();
     assert_eq!(p.at.client, "ANDROID_VR 1.43.32");
+}
+
+/// 2027-01-02 17:45 KST "있음-1분만 됨": a client whose picture stops after its first minute is passed over before anything
+/// shows, though its bytes past the first megabyte come.
+#[test]
+fn a_picture_that_ends_after_a_minute_is_not_begun() {
+    let (f, s) = made(false, |_| film_answer());
+    f.refuse(|agent, from| (agent.contains("1.65.10") && from >= LOOKED_AT).then_some(Fault::Refused(403)));
+    let (p, range) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(p.at.client, "ANDROID_VR 1.43.32");
+    range.read(LOOKED_AT + 2 * CHUNK, 100).unwrap();
+    // (every one of them: no picture, and why)
+    f.refuse(|_, from| (from >= LOOKED_AT).then_some(Fault::Refused(403)));
+    let Err(why) = s.film(OTHER, &want(1080, 607), &at_once(), &Arc::default()) else {
+        panic!()
+    };
+    let kb = LOOKED_AT / 1024;
+    assert!(
+        why.contains(&format!("ANDROID_VR 1.65.10: HTTP 403 at {kb} KB")),
+        "{why}"
+    );
+    assert!(why.contains(&format!("IOS 20.10.4: HTTP 403 at {kb} KB")), "{why}");
+    // (the song is further on: there)
+    f.refuse(|_, _| None);
+    f.fetched();
+    let late = FilmWant {
+        at_ms: 120_000,
+        ..want(1080, 607)
+    };
+    s.film(THIRD, &late, &at_once(), &Arc::default()).unwrap();
+    let asked: Vec<i64> = f.fetched().iter().map(|a| a.1).collect();
+    assert_eq!(asked, [0, 21_065_325 * 120_000 / 225_749 / CHUNK * CHUNK]);
 }
 
 #[test]

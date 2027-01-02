@@ -22,6 +22,9 @@ const VP9_MOST: i32 = 1080;
 /// What is held ahead of the picture shown: this long, in 512 KB ranges no fewer and no more than these (6 MB).
 const AHEAD_S: i64 = 10;
 const AHEAD: (i64, i64) = (2, 12);
+/// YouTube gives some clients about the first minute of a stream and refuses the rest (self tests 12-29 to 01-02). Of a song's
+/// sound that is a megabyte ([AUTH_BOUNDARY]), of a 720p picture about seven: a picture is looked at this far in.
+const LIMIT_MS: i64 = 75_000;
 /// The videos whose pictures are remembered.
 const KNOWN: usize = 4;
 
@@ -207,6 +210,14 @@ fn largest(pictures: &[Picture], codec: Codec, step: i32) -> Option<&Picture> {
     pictures.iter().find(|p| p.codec == codec && p.step() <= step)
 }
 
+/// The range of [a] with what it shows at [at_ms]; the first one when its length is not known.
+fn range_at(a: &Audio, at_ms: i64) -> i64 {
+    match a.duration_ms {
+        all if all > 0 => (a.bytes as i128 * at_ms.max(0) as i128 / all as i128) as i64 / CHUNK,
+        _ => 0,
+    }
+}
+
 /// "524288 bytes in 210 ms (2438 KB/s, 26 times what it needs)".
 fn pace(bytes: usize, took: u128, p: &Picture) -> String {
     let a_second = bytes as u128 * 1000 / took.max(1);
@@ -309,8 +320,9 @@ impl Streams {
         Err(why.join("; "))
     }
 
-    /// [p] open for reading, its first range and the one the song is at on their way. The second is waited for: past the
-    /// first megabyte it tells whether the client's address goes on there ([super::stream::AUTH_BOUNDARY]).
+    /// [p] open for reading, its first range and the one the song is at on their way. One past the first minute
+    /// ([LIMIT_MS]), the song's own where that is further on, is waited for: it tells whether the client's address goes on
+    /// there, before anything shows.
     fn begin(
         self: &Arc<Streams>,
         p: &Picture,
@@ -320,12 +332,9 @@ impl Streams {
     ) -> Result<Range, String> {
         wait(stop, || self.sound.quiet())?;
         let a = &p.at;
-        let last = (a.bytes - 1) / CHUNK;
-        let there = match a.duration_ms {
-            all if all > 0 => (a.bytes as i128 * w.at_ms.max(0) as i128 / all as i128) as i64 / CHUNK,
-            _ => 0,
-        };
-        let there = there.max(AUTH_BOUNDARY / CHUNK).min(last);
+        let here = range_at(a, w.at_ms);
+        let there = here.max(range_at(a, LIMIT_MS)).max(AUTH_BOUNDARY / CHUNK);
+        let there = there.min((a.bytes - 1) / CHUNK);
         let get = {
             let (net, a, stop) = (self.net.clone(), a.clone(), stop.clone());
             move |i: i64| {
@@ -337,6 +346,11 @@ impl Streams {
         let mut head: Head = vec![(0, first.clone())];
         let of_first = get.clone();
         ahead(Box::new(move || first.fill(of_first(0))));
+        if here > 0 && here < there {
+            let (song, of_song) = (Arc::new(Slot::default()), get.clone());
+            head.push((here * CHUNK, song.clone()));
+            ahead(Box::new(move || song.fill(of_song(here))));
+        }
         if there > 0 {
             match get(there) {
                 Ok(b) => {
