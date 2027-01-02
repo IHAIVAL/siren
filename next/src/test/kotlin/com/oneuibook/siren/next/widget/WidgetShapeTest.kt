@@ -227,6 +227,21 @@ class WidgetShapeTest {
     }
 
     /**
+     * 2027-01-02: the launcher asking for the widgets had them drawn on the screen's thread, all their looks, though the running app draws them
+     * itself right after. It is only asked to now.
+     */
+    @Test fun askedByTheLauncherTheRunningAppDrawsThemOffTheScreensThread() {
+        @Suppress("UNCHECKED_CAST") val id = shadowOf(m).createWidget(WidgetShape.PROVIDERS[0].first as Class<out android.appwidget.AppWidgetProvider>, R.layout.widget_now_playing_card)
+        // (put down it is drawn from what was kept, which does for an app only just started)
+        val first = given(id); assertTrue(first != null); NowPlayingWidget.nudge(); assertTrue("the app draws it", drawn { given(id) !== first })
+        val off = com.oneuibook.siren.next.ci.OffScreen
+        val before = off.screen.get(); val asked = off.asked.get(); val was = given(id); val nudges = NowPlayingWidget.nudges
+        NowPlayingWidget.stored(c, m, intArrayOf(id))
+        assertEquals("nothing on the screen's thread", before, off.screen.get()); assertEquals(asked + 1, off.asked.get())
+        assertTrue("asked for", drawn { NowPlayingWidget.nudges > nudges && given(id) !== was })
+    }
+
+    /**
      * Plan C (12-19): the screen coming on and power saving turned on or off draw every widget again from the player
      * (nothing is moved on while the screen is off; the system may hold the app's steps back while power is saved).
      */

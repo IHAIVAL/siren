@@ -242,6 +242,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         passages.window(com.oneuibook.siren.next.ui.Passage.shape(kind), win.displayLong to win.displayShort, hasTrack, hasTrack || m.opening != null) {
             m.prefs.getString(UNFOLD_PLAYER, UNFOLD_SPLIT) == UNFOLD_FULL }
         LaunchedEffect(passages.count) { passages.settle() }
+        motion.pagesWait.window(win, kind.split)
         // a split window shows the player beside the pages once something plays; dragged away by its handle it stays away
         // until the music bar or a song brings it back (b19 item 6)
         LaunchedEffect(hasTrack) { if (hasTrack) passages.songCame() }
@@ -335,28 +336,31 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
             PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, room ->
-                val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win) }
-                val besideW by remember(room, lines, column) { androidx.compose.runtime.computedStateOf { if (!kind.split) 0f else room.beside().let { column?.rest(it) ?: com.oneuibook.siren.next.browse.SplitMove.rest(it, lines) } } }
-                remember(room, column) { column?.beside(room) }
-                val asideW = if (aside == null || aside.narrow) 0f else com.oneuibook.siren.next.ui.SidePane.room(win)
-                val comes = if (!shell.going || stands == null) null else remember(stands, column != null, besideW, kind.split && beside, aside?.narrow) {
-                    val panel = if (aside?.narrow == true) com.oneuibook.siren.next.ui.SidePane.room(win) else 0f
-                    com.oneuibook.siren.next.ui.ShellComes(stands, column != null, (if (kind.split && beside) besideW else win.w) - panel, panel, shell::k)
+                // (under the player all over the window that is folded or turned they go on with what they had, [PagesWait])
+                val o = motion.pagesWait.held(PagesIn(win, kind, columned ?: win, stands, column, aside, barCovered, lift, letGo, under, ready, pictured, resized && moves, androidx.compose.ui.platform.LocalConfiguration.current))
+                val lines = remember(o.win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(o.kind, o.win) }
+                val besideW by remember(room, lines, o.column) { androidx.compose.runtime.computedStateOf { if (!o.kind.split) 0f else room.beside().let { o.column?.rest(it) ?: com.oneuibook.siren.next.browse.SplitMove.rest(it, lines) } } }
+                remember(room, o.column) { o.column?.beside(room) }
+                val asideW = if (o.aside == null || o.aside.narrow) 0f else com.oneuibook.siren.next.ui.SidePane.room(o.win)
+                val comes = if (!shell.going || o.stands == null) null else remember(o.stands, o.column != null, besideW, o.kind.split && beside, o.aside?.narrow) {
+                    val panel = if (o.aside?.narrow == true) com.oneuibook.siren.next.ui.SidePane.room(o.win) else 0f
+                    com.oneuibook.siren.next.ui.ShellComes(o.stands, o.column != null, (if (o.kind.split && beside) besideW else o.win.w) - panel, panel, shell::k)
                 }
-                val move = comes?.move ?: remember(besideW, motion, lines, room, column, column?.fold?.folded, column?.fold?.turning, asideW) {
-                    if (besideW <= 0f) (if (asideW > 0f) column?.aside(asideW) { motion.aside.value } else column?.turning()) else column?.move(besideW, room.beside) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines, room.beside)
+                val move = comes?.move ?: remember(besideW, motion, lines, room, o.column, o.column?.fold?.folded, o.column?.fold?.turning, asideW) {
+                    if (besideW <= 0f) (if (asideW > 0f) o.column?.aside(asideW) { motion.aside.value } else o.column?.turning()) else o.column?.move(besideW, room.beside) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines, room.beside)
                 }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
                 // split's player at full screen)
                 val covered = remember(besideW, motion) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
-                androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
-                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured, pageW = room.now, column = column,
+                androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered,
+                    androidx.compose.ui.platform.LocalConfiguration provides o.conf) {
+                    Pages(app, mod, o.win, o.kind, actions, o.kind.split && beside, barFolded, o.barCovered, o.lift, o.letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = o.under, ready = o.ready, pictured = o.pictured, pageW = room.now, column = o.column,
                         row = {
-                            com.oneuibook.siren.next.ui.PlayBar(app, columned ?: win, motion, plateau, lift, letGo, risen = shell::k, goes = column == null, glides = resized && moves)
-                            if (column != null) com.oneuibook.siren.next.ui.SidePane(app, win, motion, plateau)
-                        }, aside = aside, comes = comes) { motion.run(motion.open, 1f) }
+                            com.oneuibook.siren.next.ui.PlayBar(app, o.barWin, motion, plateau, o.lift, o.letGo, risen = shell::k, goes = o.column == null, glides = o.glides)
+                            if (o.column != null) com.oneuibook.siren.next.ui.SidePane(app, o.win, motion, plateau)
+                        }, aside = o.aside, comes = comes) { motion.run(motion.open, 1f) }
                 }
             }
         }
@@ -389,6 +393,13 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
     }
     }
 }
+
+/** What the pages take from the window and from what stands round them in it ([com.oneuibook.siren.next.ui.PagesWait]). */
+private class PagesIn(
+    val win: WindowSpec, val kind: WindowKind, val barWin: WindowSpec, val stands: com.oneuibook.siren.next.ui.ColumnWay?, val column: com.oneuibook.siren.next.ui.ColumnWay?,
+    val aside: com.oneuibook.siren.next.ui.SidePane.Way?, val barCovered: () -> Boolean, val lift: (Float) -> Unit, val letGo: (Float) -> Unit,
+    val under: () -> Float, val ready: () -> Boolean, val pictured: () -> Boolean, val glides: Boolean, val conf: android.content.res.Configuration,
+)
 
 /**
  * The corner radius (px) of the screen [display] is on now, the largest of its four (a foldable's cover screen has smaller

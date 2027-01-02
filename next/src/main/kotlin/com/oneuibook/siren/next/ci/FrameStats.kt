@@ -567,8 +567,11 @@ object FrameStats {
     private fun afterWhat(at: Long): Pair<String, Long>? =
         (moves.filter { it.to <= at }.map { it.name to it.to } + things.filter { it.second <= at }).maxByOrNull { it.second }
 
-    /** The movements the RenderThread is looked at closely in: the lyrics', whose drawing is the unsolved one. */
-    private fun close(name: String) = name.startsWith("lyrics")
+    /** The movements the RenderThread is looked at closely in: the lyrics', whose drawing is the unsolved one, and the window's own. */
+    private fun close(name: String) = name.startsWith("lyrics") || ofWindow(name)
+    private fun ofWindow(name: String) = name.startsWith("window ")
+    /** So long after the window's the RenderThread is still looked at: its longest frames came up to 1.4 s after them (2027-01-02). */
+    private const val WINDOW_TAIL_NS = 1_600_000_000L
 
     /**
      * Something beside the player's own movements that has frames of its own: a song's change, a menu or a sheet coming up. Its line
@@ -593,7 +596,7 @@ object FrameStats {
             sum.times++
             moves.addLast(Move(name, at, (1e9 / (if (hz > 1f) hz else 60f)).toLong(), sum).also { counted(it) })
             while (moves.size > MOVES_KEPT) moves.removeFirst()
-            if (!beside || alone) RenderWatch.began(sum.render, close(name))
+            if (!beside || alone) RenderWatch.began(sum.render, close(name), if (ofWindow(name)) WINDOW_TAIL_NS else 0L)
         }
         return at
     }
@@ -616,7 +619,7 @@ object FrameStats {
     /** [m] ends at its [Move.to]. Under [lock]. */
     private fun over(m: Move) {
         RenderWatch.ends(m.sum.render, m.to)
-        if (!close(m.name) || trial != null) return
+        if (!m.name.startsWith("lyrics") || trial != null) return
         Conditions.noted()
         m.sum.layers.let { it.addLast(m.layers to com.mocharealm.accompanist.lyrics.ui.LyricsHooks.lineLayers); while (it.size > NOTES) it.removeFirst() }
     }
@@ -703,7 +706,7 @@ object FrameStats {
         had[1] = had[0]; had[0] = main + p[5] + p[6] + p[7] to told
         if (within) return@synchronized
         if (p[9] > LONG_NS && trial == null) {
-            loose += Worst(p[9], told() + (afterWhat(vsync)?.let { (what, at) -> ", ${(vsync - at) / 1_000_000L} ms after $what" } ?: ""))
+            loose += Worst(p[9], told() + renderIn(vsync, p) + (afterWhat(vsync)?.let { (what, at) -> ", ${(vsync - at) / 1_000_000L} ms after $what" } ?: ""))
             loose.sortByDescending { it.total }
             while (loose.size > LOOSE) loose.removeAt(loose.size - 1)
         }
@@ -714,6 +717,12 @@ object FrameStats {
         if (late) s.afterLate++
         if (p[9] > 2 * m.every) s.afterSlow++
         if (p[9] > s.afterWorst) { s.afterWorst = p[9]; s.afterIs = told() }
+    }
+
+    /** ", RenderThread: futex 80 %, running 20 % (30 looks)": where it was while the frame of [vsync] was its to draw (sync, issue and swap); "" where nobody looked. */
+    private fun renderIn(vsync: Long, p: LongArray): String {
+        val from = vsync + p[0] + p[1] + p[2] + p[3] + p[4]
+        return if (p[5] + p[6] + p[7] < LONG_NS / 2) "" else RenderWatch.during(from, from + p[5] + p[6] + p[7])?.let { ", RenderThread: $it" } ?: ""
     }
 
     /** What most of a frame went into, of its parts [p] (as [between] tells them); an input is part of what it moves. */

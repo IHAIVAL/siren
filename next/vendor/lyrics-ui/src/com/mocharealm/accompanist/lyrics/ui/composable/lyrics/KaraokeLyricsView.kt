@@ -37,6 +37,7 @@ import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
 import com.mocharealm.accompanist.lyrics.ui.composable.list.*
 import com.mocharealm.accompanist.lyrics.ui.internal.layout.LyricsLazyColumn
 import com.mocharealm.accompanist.lyrics.ui.internal.scene.rememberLyricsScene
+import com.mocharealm.accompanist.lyrics.ui.internal.scene.settledRequest
 import com.mocharealm.accompanist.lyrics.ui.profile.DefaultLyricsProfiles
 import com.mocharealm.accompanist.lyrics.ui.profile.LyricsProfile
 import com.mocharealm.accompanist.lyrics.ui.internal.scene.LyricsLayoutRequest
@@ -141,10 +142,10 @@ fun KaraokeLyricsView(
         val gapPx = with(density) { itemSpacing.toPx() }
         val phoneticNow by rememberUpdatedState(showPhonetic)
         val scene = rememberLyricsScene(
-            LyricsLayoutRequest(
+            settledRequest(LyricsLayoutRequest(
                 lyrics, profiles, measurer, normalLineTextStyle, accompanimentLineTextStyle,
                 phoneticTextStyle, width, density, direction, translationTextStyle,
-            ),
+            ), standing),
             textColor,
             timeProvider,
             warmUp = { next -> warmShownLines(next, listState.firstVisibleItemIndex, viewPx, gapPx, phoneticNow) },

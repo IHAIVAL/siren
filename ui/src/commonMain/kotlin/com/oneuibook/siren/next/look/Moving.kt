@@ -29,8 +29,9 @@ object Moving {
     /** A finger's step holds this long: the next one comes sooner. */
     private const val STEP_MS = 100L
 
-    /** The tests' own clock, ms. */
+    /** The tests' own clock, ms; what was noted by the one before it says nothing of this one's time. */
     @Volatile internal var clock: () -> Long = { System.nanoTime() / 1_000_000L }
+        set(v) { field = v; stepped = Long.MIN_VALUE / 2; scrolled = stepped; ended = stepped }
     private val going = AtomicInteger()
     private val covering = AtomicInteger()
     /** Until when the last finger's step on the player, and on a list, counts; when the last movement ended. */
@@ -53,6 +54,8 @@ object Moving {
     fun step() { stepped = clock() + STEP_MS }
     /** A list is scrolled. */
     fun scroll() { scrolled = clock() + STEP_MS }
+    /** The window has become another (folded, turned, made another size): what is made ahead rests from it as from a list's step. */
+    fun changed() = scroll()
 
     /** The panes in which a page is on its way now, or made ready for it. */
     private val paged = ConcurrentHashMap.newKeySet<Any>()
