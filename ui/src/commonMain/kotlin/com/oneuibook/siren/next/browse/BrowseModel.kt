@@ -321,6 +321,14 @@ class BrowseModel(
         return n
     }
 
+    /** The songs of the page on top being picked, put elsewhere and taken out ([SongEdit]); null: they play. Leaving the page ends it. */
+    internal val songEdit: SongEdit? get() = editing?.takeIf { it.route === stack().lastOrNull() }
+    private var editing by mutableStateOf<SongEdit?>(null)
+
+    /** The page on top, which has the list [of], starts it, with the song [first] picked. */
+    internal fun editSongs(of: String, first: String? = null) { editing = SongEdit(stack().lastOrNull(), of, first) }
+    fun endEdit() { editing = null }
+
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
     fun go(kind: String) {
         if (kind == NavTabs.SOURCE) { pickMode(nav.nextMode(mode)); return }
@@ -398,6 +406,7 @@ class BrowseModel(
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
     fun stack(t: Tab = tab): List<Route> = stacks.getValue(t)
     fun open(r: Route) {
+        endEdit()
         (r as? Route.Detail)?.item?.let(::knowYtm)
         (r as? Route.Artist)?.item?.let(::knowYtm)
         stacks.getValue(tab) += r
@@ -430,6 +439,8 @@ class BrowseModel(
         if (t != tab) select(t)
     }
     fun back(): Boolean {
+        // (its songs being edited: that ends first)
+        if (songEdit != null) { endEdit(); return true }
         val s = stacks.getValue(tab)
         if (s.isEmpty()) return false
         s.removeAt(s.lastIndex)
@@ -437,6 +448,7 @@ class BrowseModel(
     }
     /** A tab tapped again: back to its root page. */
     fun select(t: Tab) {
+        endEdit()
         if (t == tab) { stacks.getValue(t).clear(); return }
         // (another tab while songs are picked: the pick ends, as leaving search does)
         if (t != Tab.SEARCH) songPick = null

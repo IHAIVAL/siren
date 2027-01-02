@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
@@ -14,6 +15,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -32,7 +34,8 @@ import java.util.Locale
 
 /*
  * The song table of a PC's pages (docs/PC_REBUILD_PLAN.md §3.4, stage R2): which songs it shows and in what order, which of
- * them are picked, and what the keyboard does with them. Its drawing is TableView.kt; the head over it DeskHead.kt.
+ * them are picked, and what the keyboard does with them. Its drawing is TableView.kt; the head over it DeskHead.kt. What is
+ * picked and where songs are taken to is the same where a page's songs are the phone's rows (SongEdit.kt).
  */
 
 /** From this page width on, dp, songs stand in a table where there is a [LocalDesk]; narrower they are the phone's rows. */
@@ -49,13 +52,23 @@ internal fun tabled(): Boolean = LocalDesk.current != null && pageW() >= TABLE_F
 /** A song of a table: [number] in the first column of an album's page, [line] under its title, [plays] where a play takes another source's than the row's own. */
 @Stable
 internal class TableSong(
-    val item: BrowseItem, val number: String, val key: String, val line: String = item.subtitle, val marks: List<Source> = emptyList(),
-    val plays: BrowseItem = item,
+    /** Made as it is first asked for: a Spotify song's goes to the core ([sawSong]), too much for a long list at once. */
+    private val made: Lazy<BrowseItem>, val number: String, val key: String, line: String? = null, val marks: List<Source> = emptyList(),
+    plays: BrowseItem? = null,
     /** It can't be played now. */
     val gone: Boolean = false,
     /** Words over it: the disc it is the first of. */
     val over: String? = null,
 ) {
+    constructor(item: BrowseItem, number: String, key: String, line: String? = null, marks: List<Source> = emptyList(), plays: BrowseItem? = null, gone: Boolean = false, over: String? = null) :
+        this(lazyOf(item), number, key, line, marks, plays, gone, over)
+
+    val item: BrowseItem get() = made.value
+    private val ownLine = line
+    private val ownPlays = plays
+    val line: String get() = ownLine ?: item.subtitle
+    val plays: BrowseItem get() = ownPlays ?: item
+
     /** What finding looks through. */
     val words: String by lazy(LazyThreadSafetyMode.NONE) { TrackTable.plain(listOf(item.title, line, item.albumName).joinToString("\n")) }
 
@@ -225,12 +238,15 @@ internal class TrackTable(sort: TableSort = TableSort.OWN, down: Boolean = false
     lateinit var list: LazyListState
     /** Px to a dp. */
     var px = 1f
+    /** A row's height, dp. */
+    var rowDp = ROW_DP
     /** Which item of the list the columns' names are; the rows follow it. -1: they are not there. */
     var head = -1
     /** Px from the page's top to the foot of what stands over the list there once the names are pinned ([TableTop]). */
     var over = 0f
-    /** The page's top, px in the window. */
+    /** The page's top, px in the window, and its left. */
     var pageTop = 0f
+    var pageLeft = 0f
 
     /** Px from the page's top to the columns' names; far away where they are not on the screen. */
     fun headY(): Float {
@@ -260,11 +276,17 @@ internal class TrackTable(sort: TableSort = TableSort.OWN, down: Boolean = false
         val row = info.visibleItemsInfo.firstOrNull { it.index == i }
         when {
             row == null && i < list.firstVisibleItemIndex -> list.scrollToItem(i, -top.toInt())
-            row == null -> list.scrollToItem(i, -(foot - ROW_DP * px).toInt())
+            row == null -> list.scrollToItem(i, -(foot - rowDp * px).toInt())
             row.offset < top -> list.scrollBy(row.offset - top)
             row.offset + row.size > foot -> list.scrollBy(row.offset + row.size - foot)
         }
     }
+
+    /** Px from the page's top to the row [key]; null: it is not on the screen. */
+    fun topOf(key: String): Float? = list.layoutInfo.let { l -> rowKey(key).let { k -> l.visibleItemsInfo.firstOrNull { it.key == k } }?.let { (it.offset + l.beforeContentPadding).toFloat() } }
+
+    /** The song put at [to] into view, once the list has it there. */
+    suspend fun seeStep(to: Int) { repeat(2) { withFrameNanos {} }; show(to) }
 
     /** The first row that is whole under the names. */
     private fun firstSeen(): Int {
@@ -295,7 +317,7 @@ internal class TrackTable(sort: TableSort = TableSort.OWN, down: Boolean = false
             scope.launch { show(to); if (focused) focusAt = k }
             return true
         }
-        val page = ((list.layoutInfo.viewportSize.height - list.layoutInfo.afterContentPadding - over) / (ROW_DP * px)).toInt().coerceAtLeast(2) - 1
+        val page = ((list.layoutInfo.viewportSize.height - list.layoutInfo.afterContentPadding - over) / (rowDp * px)).toInt().coerceAtLeast(2) - 1
         return when (e.key) {
             Key.DirectionDown -> go(if (now < 0) firstSeen() else now + 1)
             Key.DirectionUp -> go(if (now < 0) firstSeen() else now - 1)
@@ -311,9 +333,12 @@ internal class TrackTable(sort: TableSort = TableSort.OWN, down: Boolean = false
 
     // ---- taking songs to another place
 
-    /** The songs [keys] in the mouse's hand; [gap]: the boundary they would go to, counted in rows from the first; -1: none. */
+    /**
+     * The songs [keys] in the mouse's hand; [gap]: the boundary they would go to, counted in rows from the first; -1: none.
+     * [by]: the row they are held by, where the others make room for it ([aside]); null: a line shows the boundary.
+     */
     @Stable
-    class Drag(val keys: Set<String>) {
+    class Drag(val keys: Set<String>, val by: String? = null) {
         var gap by mutableStateOf(-1)
         /** The list goes on under the mouse at its edge: up, down, or not. */
         var edge by mutableStateOf(0)
@@ -324,7 +349,17 @@ internal class TrackTable(sort: TableSort = TableSort.OWN, down: Boolean = false
     var drag by mutableStateOf<Drag?>(null)
         private set
 
-    fun lift(key: String) { drag = Drag(if (key in picked) picked else setOf(key)) }
+    /** What goes along with [key]: all that is picked when it is one of them, else it alone. */
+    fun along(key: String): Set<String> = if (key in picked) picked else setOf(key)
+
+    /** [room]: the other rows make room for it. */
+    fun lift(key: String, room: Boolean = false) { drag = Drag(along(key), key.takeIf { room }) }
+
+    /** Whether the row at [place] stands aside for the one in the hand: a row up (-1), a row down (1), or not (0). */
+    fun aside(place: Int): Int {
+        val d = drag ?: return 0
+        return aside(place, place(d.by ?: return 0), d.gap)
+    }
 
     /** The mouse is at [y], px from the page's top. */
     fun over(y: Float) {
@@ -334,8 +369,10 @@ internal class TrackTable(sort: TableSort = TableSort.OWN, down: Boolean = false
         val at = y - info.beforeContentPadding
         val rows = info.visibleItemsInfo.filter { place(keyOf(it.key)) >= 0 }
         val r = rows.firstOrNull { at < it.offset + it.size } ?: rows.lastOrNull() ?: return
-        d.gap = place(keyOf(r.key)) + if (at > r.offset + r.size / 2f) 1 else 0
-        val near = ROW_DP * px * 0.8f
+        val p = place(keyOf(r.key))
+        val own = if (d.by == null) -1 else place(d.by)
+        d.gap = if (own >= 0) instead(own, p) else p + if (at > r.offset + r.size / 2f) 1 else 0
+        val near = rowDp * px * 0.8f
         val foot = info.viewportSize.height - info.afterContentPadding
         d.edge = if (y < over + near && list.canScrollBackward) -1 else if (y > foot - near && list.canScrollForward) 1 else 0
     }
@@ -344,14 +381,43 @@ internal class TrackTable(sort: TableSort = TableSort.OWN, down: Boolean = false
     fun drop(does: TableDoes) {
         val d = drag ?: return
         drag = null
-        if (d.gap < 0 || !own) return
-        val held = songs.indices.filter { songs[it].key in d.keys }
-        val to = d.gap - held.count { it < d.gap }
-        if (stays(held, to)) return
-        does.move?.invoke(held, to)
+        if (d.gap < 0) return
+        val held = places(d.keys)
+        put(held, d.gap - held.count { it < d.gap }, does)
     }
 
     fun putBack() { drag = null }
+
+    /** The songs [keys] one place up or down ([by] -1, 1) or all the way ([far]), together; where the first of them stands then, null: nowhere else to go. */
+    fun step(keys: Set<String>, by: Int, far: Boolean, does: TableDoes): Int? {
+        val held = places(keys)
+        val to = stepped(held, songs.size, by, far) ?: return null
+        return if (put(held, to, does)) to else null
+    }
+
+    /** The places in [songs] of [keys]. */
+    private fun places(keys: Set<String>): List<Int> = songs.indices.filter { songs[it].key in keys }
+
+    private fun put(held: List<Int>, to: Int, does: TableDoes): Boolean {
+        val move = does.move ?: return false
+        if (!own || stays(held, to)) return false
+        still = true
+        move(held, to)
+        return true
+    }
+
+    /** The list's songs are about to stand in the order the user gave them. */
+    private var still = false
+
+    /**
+     * What is on the screen stays where it is as songs are put elsewhere: the list would go along with its first row, were that
+     * one of them. To be called once the list has the new order, before it is laid out.
+     */
+    fun hold() {
+        if (!still) return
+        still = false
+        if (::list.isInitialized) list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+    }
 
     companion object {
         /** The rows' height and the names', dp. */
@@ -388,6 +454,23 @@ internal class TrackTable(sort: TableSort = TableSort.OWN, down: Boolean = false
         /** Whether [held] (places, ascending) put after [to] of the others changes nothing. */
         fun stays(held: List<Int>, to: Int): Boolean = held.isEmpty() || (held.last() - held.first() == held.size - 1 && held.first() == to)
 
+        /** The boundary that puts the row at [own] where the one at [to] is; -1: its own place. */
+        fun instead(own: Int, to: Int): Int = if (to == own) -1 else if (to > own) to + 1 else to
+
+        /** How the row at [place] stands aside as the one at [own] would go to the boundary [gap]: the rows between close up over its old place. */
+        fun aside(place: Int, own: Int, gap: Int): Int = if (own < 0 || gap < 0) 0 else if (place in own + 1 until gap) -1 else if (place in gap until own) 1 else 0
+
+        /**
+         * How many of the others stand before [held] (places among [size], ascending) once they went together one place up or
+         * down ([by]) from the first or the last of them, or all the way ([far]). Null: they are there already.
+         */
+        fun stepped(held: List<Int>, size: Int, by: Int, far: Boolean): Int? {
+            if (held.isEmpty()) return null
+            val last = size - held.size
+            val to = when { by < 0 -> if (far) 0 else held.first() - 1; far -> last; else -> held.last() - held.size + 2 }.coerceIn(0, last)
+            return to.takeIf { !stays(held, it) }
+        }
+
         val SAVER = Saver<TrackTable, List<Any>>({ listOf(it.sort.name, it.down, it.field.text.toString()) },
             { TrackTable(TableSort.valueOf(it[0] as String), it[1] as Boolean, it[2] as String) })
     }
@@ -397,7 +480,14 @@ internal class TrackTable(sort: TableSort = TableSort.OWN, down: Boolean = false
 @Composable
 internal fun rememberTrackTable(songs: List<TableSong>, first: TableSort = TableSort.OWN): TrackTable {
     val t = rememberSaveable(saver = TrackTable.SAVER) { TrackTable(first) }
-    // (before anything on the page reads them, and without the page hearing of every pick)
-    remember(t, songs) { Snapshot.withoutReadObservation { t.take(songs) } }
+    t.Takes(songs)
     return t
+}
+
+/** [songs] are what it has now. */
+@Composable
+internal fun TrackTable.Takes(songs: List<TableSong>) {
+    // (before anything on the page reads them, and without the page hearing of every pick)
+    remember(this, songs) { Snapshot.withoutReadObservation { take(songs) } }
+    SideEffect { hold() }
 }
