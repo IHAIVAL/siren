@@ -50,6 +50,20 @@
 [실기기]
 - [ ] 커버를 길게 눌러 곡 목록: ⋮가 하나인지, 열고 닫을 때 ⋮가 튀지 않는지
 
+## 기기 아이콘: 헤드폰이 이어폰으로 나오던 것, 새 그림 셋 (브랜치 `claude/project-thread-vfyfxq`, 26.1229.5 `ee4cfc27c` 위)
+
+사용자 01-02 11:55 KST부터. 빌드에 아직 없음. **실기기에서 본 적 없음.**
+- **"px8s2 쓰는대 이어폰으로 나오더라고"**: 헤드폰을 이름 목록으로만 알아보고 목록에 없는 블루투스는 모두(스피커와 차도) 이어버드로 그렸음. 이제 이름, 기기가 스스로 말하는 블루투스 종류(`output/BtForms.kt`), 그다음은 헤드폰. 사용자가 이름을 바꾼 기기는 원래 이름도 봄. 규칙은 DESIGN.md "연결한 출력의 아이콘".
+  - 같이 고쳐진 것: 헤드폰 이름이 먼저라 `WF-1000XM5`, `Beats Studio Buds`, `Bose QuietComfort Earbuds`가 헤드폰으로 나왔음.
+  - 남는 한계: 이름으로 알 수 없는 이어폰은 이제 헤드폰으로 나옴(전에는 반대). Px8 S2가 어떤 종류라고 말하는지는 읽어 본 적 없음(이름으로 맞음).
+- **새 그림**: USB DAC, 이어버드, 차량(`Glyph.CAR`). 사용자가 A1, B1, C1을 고름. 차량은 블루투스(종류나 차 이름), Spotify Connect의 Automobile, Android Auto가 켜져 이 기기의 소리가 차로 갈 때. 블루투스가 "핸즈프리"라고만 하는 차는 이름에 차 회사가 있어야 앎.
+- 바뀐 테스트: `OutputsTest`의 "Some Speaker"는 이어버드 → 스피커(요청한 동작). 더한 것: `OutputsTest.headphonesAreNotDrawnAsEarbuds`, `BtFormsTest`(4), `CarSessionTest.theCarIsTheOutputWhileItIsOn`.
+- 돌린 것: output 패키지, CarSessionTest, UnplugAppTest, StripOutCentreTest, DeviceMenuShellTest 통과. 전체와 PC(`desktop/`, `Outputs.kt`와 그림을 같이 씀)는 돌리지 않음.
+
+[실기기]
+- [ ] Px8 S2로 들을 때 재생 바, 플레이어, 기기 메뉴, 음질 메뉴에 모두 헤드폰
+- [ ] 블루투스 차와 Android Auto에서 차량 그림
+
 ## 26.1229.5: 정식 배포 준비 (브랜치 `claude/release-26.1229.5` = `awcdnj` `ae35d070` + `amisbd` `fdc911f5` + `claude/aside-relayout`)
 
 사용자의 Windows PC에서 한 세션(Cline, 로컬 저장소 `C:\dev\siren`, push는 사용자의 gh 로그인). 이 PC에는 Rust가 없어 빌드와 테스트는 모두 GitHub Actions에서 함. **아래는 모두 실기기에서 본 적 없음.**
