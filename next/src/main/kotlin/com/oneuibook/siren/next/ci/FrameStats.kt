@@ -554,15 +554,22 @@ object FrameStats {
     /** The movements the RenderThread is looked at closely in: the lyrics', whose drawing is the unsolved one. */
     private fun close(name: String) = name.startsWith("lyrics")
 
-    internal fun began(name: String, at: Long): Long {
+    /**
+     * Something beside the player's own movements that has frames of its own: a song's change, a menu or a sheet coming up. Its line
+     * is as theirs; while one of them goes on the threads stay looked at for that one, and the diagnosis ([trial]) counts none of it.
+     */
+    @JvmStatic fun besideBegan(name: String): Long = if (!enabled || trial != null) 0L else began(without(name), System.nanoTime(), beside = true)
+
+    internal fun began(name: String, at: Long, beside: Boolean = false): Long {
         val hz = try { window?.decorView?.display?.refreshRate ?: refreshHz } catch (_: Throwable) { refreshHz }
         synchronized(lock) {
+            val alone = moves.none { it.to > at }
             asked(at)
             val sum = (trial?.let { trials.getOrPut(it) { LinkedHashMap() } } ?: moveSums).getOrPut(name) { MoveSum() }
             sum.times++
             moves.addLast(Move(name, at, (1e9 / (if (hz > 1f) hz else 60f)).toLong(), sum).also { counted(it) })
             while (moves.size > MOVES_KEPT) moves.removeFirst()
-            RenderWatch.began(sum.render, close(name))
+            if (!beside || alone) RenderWatch.began(sum.render, close(name))
         }
         return at
     }
@@ -741,7 +748,7 @@ object FrameStats {
             }
         }
         val of = SystemJank.line(SystemJank.joined(ways.values.map { it.system }))
-        each + " | RenderThread " + RenderWatch.shares(RenderWatch.joined(ways.values.map { it.render })) + if (of.isEmpty()) "" else " | the system says: $of"
+        each + " | RenderThread " + RenderWatch.joined(ways.values.map { it.render }).let { RenderWatch.shares(it) + RenderWatch.others(it) } + if (of.isEmpty()) "" else " | the system says: $of"
     }
 
     /** What [condition]'s ways came to: refreshes missed, %, and the RenderThread's ms a frame; null: no frame of it. */
@@ -785,8 +792,8 @@ object FrameStats {
     /** One line for the self test's list and the feedback report: slow frames and the frame times. */
     @JvmStatic fun shortLine(): String = synchronized(lock) {
         if (frames == 0) return "no frames recorded" + if (!enabled) " (release build)" else ""
-        String.format(Locale.US, "slow frames %.1f%% of %d, frame ms p50 %.1f / p95 %.1f / p99 %.1f (%.0f Hz)",
-            100f * janky / frames, frames, pct(0.5), pct(0.95), pct(0.99), refreshHz)
+        String.format(Locale.US, "slow frames %.1f%% of %d, frame ms p50 %.1f / p90 %.1f / p95 %.1f / p99 %.1f (%.0f Hz)",
+            100f * janky / frames, frames, pct(0.5), pct(0.9), pct(0.95), pct(0.99), refreshHz)
     }
 
     /**
@@ -797,7 +804,7 @@ object FrameStats {
         val sb = StringBuilder(shortLine()).append('\n')
         if (frames == 0) return sb.toString()
         val secs = (nowMs() - since) / 1000
-        sb.append(PhoneHeat.warning()).append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(DrawnBy.line()).append(GraphicsCheck.lines()).append(Conditions.lines()).append(groundLine())
+        sb.append(PhoneHeat.warning()).append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(Startup.recordLine()).append(DrawnBy.line()).append(GraphicsCheck.lines()).append(Conditions.lines()).append(groundLine())
         sb.append("recorded over ").append(secs).append(" s, ").append(dropped).append(" not measured\n")
         if (janky > 0) {
             sb.append("slow frames, avg ms:")
@@ -833,11 +840,12 @@ object FrameStats {
         val sb = StringBuilder()
         val secs = (nowMs() - since) / 1000
         sb.append(PhoneHeat.warning()).append("Siren Next frame report ").append(BuildConfig.VERSION_NAME).append(' ').append(android.os.Build.MODEL)
-            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n").append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(DrawnBy.line()).append(GraphicsCheck.lines())
+            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n").append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(Startup.recordLine()).append(DrawnBy.line()).append(GraphicsCheck.lines())
             .append(Conditions.lines()).append(SystemJank.head()).append(groundLine())
         if (frames > 0) sb.append("frames=").append(frames).append(" janky=").append(janky)
             .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)
             .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
+            .append(String.format(Locale.US, " frameMs p50=%.1f p90=%.1f p95=%.1f p99=%.1f", pct(0.5), pct(0.9), pct(0.95), pct(0.99)))
             .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
         sb.append(movesLine()).append(WayTrial.lines()).append(withoutLine()).append('\n').append(WebPages.line(reset)).append('\n')
             .append(com.oneuibook.siren.next.look.Moving.line(reset)).append('\n')

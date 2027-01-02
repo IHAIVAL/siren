@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         com.oneuibook.siren.next.ci.FrameStats.uninstall(this)
+        com.oneuibook.siren.next.ci.Startup.activityGone(isChangingConfigurations)
         SpotifyWebDevice.detach(this)
         if (SpotifyWebDevice.starter == (::startDevice)) SpotifyWebDevice.starter = null
         if (app.spotifyCame == (::signedInNow)) app.spotifyCame = {}

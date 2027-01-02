@@ -23,6 +23,8 @@ object FrameStats {
     @JvmStatic fun page(name: String?) { keeper?.page(name) }
     @JvmStatic fun seeked() {}
     @JvmStatic fun moveBegan(name: String): Long = keeper?.began(name) ?: 0
+    /** (the phone's alone: a song's change, a menu) */
+    @JvmStatic fun besideBegan(name: String): Long = 0
     @JvmStatic fun moveEnded(id: Long) { if (id != 0L) keeper?.ended(id) }
     @JvmStatic fun moveTouched(name: String) { keeper?.touched(name) }
     @JvmStatic fun moveAsked() {}

@@ -48,6 +48,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.look.glass
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -637,15 +638,20 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     var closing by remember(key) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val closed by rememberUpdatedState(onClose)
-    LaunchedEffect(key) { k.animateTo(1f, PlayerMotion.PANEL_SPRING) }
+    LaunchedEffect(key) {
+        val m = FrameStats.besideBegan("sheet open")
+        try { k.animateTo(1f, PlayerMotion.PANEL_SPRING) } finally { FrameStats.moveEnded(m) }
+    }
     // ([speed]: the finger's as it let the sheet go, px a second down; none: it goes on from its own)
     fun leave(speed: Float?) {
         if (closing) return
         closing = true
         onLeave()
         scope.launch {
+            val m = FrameStats.besideBegan("sheet close")
             // (it stops at 0, its lower bound, still moving)
-            k.animateTo(SheetPull.AWAY, PlayerMotion.PANEL_SPRING, initialVelocity = if (speed == null) k.velocity else -maxOf(0f, speed) / maxOf(1f, h.toFloat()))
+            try { k.animateTo(SheetPull.AWAY, PlayerMotion.PANEL_SPRING, initialVelocity = if (speed == null) k.velocity else -maxOf(0f, speed) / maxOf(1f, h.toFloat())) }
+            finally { FrameStats.moveEnded(m) }
             closed()
         }
     }

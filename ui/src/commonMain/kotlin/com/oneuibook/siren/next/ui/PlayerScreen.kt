@@ -765,7 +765,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             // (2.0.1 D8: each dissolve has its own progress, 0 from the frame it is made; the one shared value stood at 1
             // from the last dissolve for a frame and showed the new stage whole)
             // (2.8.0: the length is the style's, ArtChange)
-            dv.k.animateTo(1f, androidx.compose.animation.core.tween(dv.ms, easing = androidx.compose.animation.core.LinearEasing))
+            dv.run()
             // (2.0.1 D11: what the dissolve did, for the self test)
             com.oneuibook.siren.next.ui.ClipTrace.dissolved(dv.line())
             if (dissolve === dv) { dissolve = null; ArtChange.runningMs = 0 }

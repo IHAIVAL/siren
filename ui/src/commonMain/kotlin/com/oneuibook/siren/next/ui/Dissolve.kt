@@ -33,6 +33,13 @@ class Dissolve(
     /** 2.0.1 D8: this dissolve's own progress (0..1 straight, on the frame clock), 0 on the frame the song changes. */
     val k = androidx.compose.animation.core.Animatable(0f)
 
+    /** From 0 to 1 in its [ms], straight; in the frame record as a song's change. */
+    suspend fun run() {
+        val m = com.oneuibook.siren.next.ci.FrameStats.besideBegan("song change, ${style.key}")
+        try { k.animateTo(1f, androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.LinearEasing)) }
+        finally { com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+    }
+
     private var knotsFor: Pair<Float, Float>? = null
     private var knotsNow = FloatArray(0)
 

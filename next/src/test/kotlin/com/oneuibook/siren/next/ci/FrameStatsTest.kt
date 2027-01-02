@@ -34,6 +34,16 @@ class FrameStatsTest {
         assertTrue(again, !again.contains("test.section"))
     }
 
+    /** A cover's key is worked out once for each picture, and the record says how long that took. */
+    @Test fun theCoversKeyIsASection() {
+        FrameStats.report(true)
+        val b = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
+        val k = com.oneuibook.siren.next.look.BlurBitmapCache.contentKey(b)
+        assertEquals(k, com.oneuibook.siren.next.look.BlurBitmapCache.contentKey(b))
+        val r = FrameStats.report(true)
+        assertTrue(r, Regex("  cover\\.key: [0-9.]+, 1, ").containsMatchIn(r))
+    }
+
     @Test fun messageNamesDropIds() {
         assertEquals("(android.view.ViewRootImpl\$ViewRootHandler) android.view.View\$PerformClick: 0",
             FrameStats.normalize("<<<<< Finished to Handler (android.view.ViewRootImpl\$ViewRootHandler) {9f3a2b1} android.view.View\$PerformClick@4c1d2e: 0"))

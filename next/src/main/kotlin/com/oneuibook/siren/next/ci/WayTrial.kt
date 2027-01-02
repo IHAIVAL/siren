@@ -63,9 +63,11 @@ internal object WayTrial {
 
     /** One measured way of drawing the lyrics' way: [name] in the record, and what is left out of it or changed. */
     class Condition(val name: String, val restMs: Long = REST_MS, val without: Set<Without> = emptySet(), val trial: Set<Trial> = emptySet(), val lyrics: Set<Int> = emptySet(),
+        /** The threads are looked at in its ways ([RenderWatch]), as in all but the one that asks what that costs. */
+        val watched: Boolean = true,
         /** Done once at a rest before its first way, and in none of its numbers. */
         val first: (suspend () -> Unit)? = null) {
-        operator fun plus(o: Condition) = Condition(name, restMs, without + o.without, trial + o.trial, lyrics + o.lyrics, first)
+        operator fun plus(o: Condition) = Condition(name, restMs, without + o.without, trial + o.trial, lyrics + o.lyrics, watched && o.watched, first)
     }
 
     private fun one(name: String, w: Without) = Condition(name, without = setOf(w))
@@ -75,6 +77,7 @@ internal object WayTrial {
     /**
      * In this order; the numbers are the plan's (§10-5; its 5 is 18b now). As it is three times: the first, the middle and the
      * end are alike, or the phone itself was not. The hidden page is taken away last: it is loaded anew as it comes back.
+     * 20a and 20b are what the measuring itself costs: the same drawing, with the threads looked at and without.
      * 19c is all that 26.1227.1 drew (§11-5): bad while "0" is good, and what is drawn since is the cure; good as well, and it was
      * the room on the graphics side ([com.oneuibook.siren.next.GraphicsRoom], its line at the record's head).
      */
@@ -97,7 +100,8 @@ internal object WayTrial {
             listOf(one("18a stage layer of 3.22.0", Trial.STAGE_LAYER), one("18b page layer of 3.22.0", Trial.PAGE_LAYER), one("18c strip anew of 3.22.0", Trial.STRIP_AGAIN),
                 Condition("18d all three of 3.22.0", trial = Trial.AS_IT_WAS),
                 one("19a mirror layer of 26.1227.1", Trial.MIRROR_LAYER), one("19b bar back of 26.1227.1", Trial.BAR_BACK),
-                Condition("19c both of 26.1227.1", trial = Trial.AS_LATELY), Condition("0 as it is, end"), web) +
+                Condition("19c both of 26.1227.1", trial = Trial.AS_LATELY),
+                Condition("20a threads watched, as ever"), Condition("20b threads not watched", watched = false), Condition("0 as it is, end"), web) +
             (pictures + controls + glass + canvas + under + web).fold(Condition("17 all out: 7, 8, 11 to 16") + layers + lines) { all, c -> all + c }
     }
 
@@ -170,7 +174,7 @@ internal object WayTrial {
             FrameStats.trial = ""; set(AS_IT_IS)
             if (shut) motion.run(motion.open, 0f).join()
         } finally {
-            Trial.set(emptySet()); LyricsHooks.off = 0
+            Trial.set(emptySet()); LyricsHooks.off = 0; RenderWatch.off = false
             for (w in Without.entries) LyricsProbe.without(w, w in without)
             LyricsProbe.set(probe)
             FrameStats.trial = null
@@ -183,6 +187,7 @@ internal object WayTrial {
     private fun set(c: Condition) {
         for (w in Without.entries) LyricsProbe.without(w, w in c.without)
         Trial.set(c.trial)
+        RenderWatch.off = !c.watched
         LyricsHooks.off = c.lyrics.fold(0) { bits, p -> bits or (1 shl p) }
     }
 
