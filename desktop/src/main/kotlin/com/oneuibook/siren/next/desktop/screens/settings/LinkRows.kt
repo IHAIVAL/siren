@@ -34,10 +34,14 @@ import com.oneuibook.siren.next.desktop.design.SettingRow
 import com.oneuibook.siren.next.desktop.design.Toggle
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.link.PcLink
+import com.oneuibook.siren.next.link.At
 import com.oneuibook.siren.next.link.Link
 import com.oneuibook.siren.next.link.ended
 import com.oneuibook.siren.next.link.wordsOf
 import java.text.DateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import kotlinx.coroutines.delay
 
@@ -74,8 +78,8 @@ private fun MySirens(app: PcApp) {
     val find = stringResource(R.string.pc_link_listen)
     SettingRow(find, stringResource(R.string.pc_link_listen_note)) { Toggle(listen, find) { listen = it; app.prefs.edit().putBoolean(PcLink.LISTEN, it).apply(); link.again() } }
     val problem by link.problems.collectAsState()
-    if (problem.isNotEmpty()) Note(stringResource(R.string.link_problem, problem), Modifier.padding(top = 10.dp))
     if (problem.startsWith(Link.CLOCK)) Note(stringResource(R.string.link_problem_clock), Modifier.padding(top = 10.dp))
+    else if (problem.isNotEmpty()) Note(stringResource(R.string.link_problem, problem), Modifier.padding(top = 10.dp))
 }
 
 /** The one-time code this PC shows, and how long it holds. */
@@ -123,21 +127,40 @@ private fun Name(app: PcApp) {
 @Composable
 private fun Others(app: PcApp) {
     val peers by app.link.peers.collectAsState()
-    val running by app.link.running.collectAsState()
+    val met by app.link.met.collectAsState()
+    val reach by app.link.reach.collectAsState()
+    val all = reach.devices(peers, met)
+    val looking = reach.running && !reach.looked
     SettingHead(stringResource(R.string.link_found))
-    if (peers.isEmpty()) SettingRow(stringResource(if (running) R.string.link_searching else R.string.link_none_found), if (running) stringResource(R.string.pc_link_none) else null)
-    for (p in peers) SettingRow(p.name, listOf(p.title, p.artist).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { stringResource(R.string.link_idle) }, icon = BIcon.DEVICE)
+    if (all.isEmpty()) SettingRow(stringResource(if (looking) R.string.link_searching else R.string.link_none_found), if (looking) stringResource(R.string.pc_link_none) else null)
+    for (d in all) SettingRow(d.name, wordsOf(app, d), icon = BIcon.DEVICE)
+    if (all.any { it.at == At.NOT_FOUND }) Note(stringResource(R.string.link_not_found_note), Modifier.padding(vertical = 8.dp))
+    SyncRows(app, peers.isNotEmpty())
     var looks by remember { mutableStateOf(app.share.looks.on) }
     val same = stringResource(R.string.link_looks)
     SettingRow(same, stringResource(R.string.link_looks_note)) { Toggle(looks, same) { looks = it; app.share.looks.setOn(it) } }
-    val came by app.share.status.collectAsState()
     val covers by app.share.covers.waiting.collectAsState()
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Note(stringResource(R.string.link_sync_note), lines = 4)
-        if (came.lastAt > 0) Note(stringResource(R.string.link_sync_last, came.from, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(came.lastAt))), Modifier.padding(top = 4.dp))
         if (covers.coming > 0) Note(stringResource(R.string.link_covers_coming, covers.coming), Modifier.padding(top = 4.dp), lines = 3)
         if (covers.full > 0) Note(stringResource(R.string.link_covers_full, covers.full), Modifier.padding(top = 4.dp), lines = 3)
     }
+}
+
+/** How far what the devices keep the same is, and "다시 맞추기" where that came to a stop. */
+@Composable
+private fun SyncRows(app: PcApp, inReach: Boolean) {
+    val st by app.share.status.collectAsState()
+    DisposableEffect(app) { onDispose { app.share.seen() } }
+    val (title, line) = wordsOf(app, st) { at ->
+        val today = LocalDate.now() == Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+        (if (today) DateFormat.getTimeInstance(DateFormat.SHORT) else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)).format(Date(at))
+    } ?: return
+    val stopped = st.of == 0u && st.trouble != null
+    SettingHead(stringResource(R.string.link_sync_group))
+    SettingRow(title, line) { if (stopped && inReach) WordButton(stringResource(R.string.link_sync_again)) { app.share.again() } }
+    if (stopped && !inReach) Note(stringResource(R.string.link_sync_later), Modifier.padding(vertical = 8.dp))
+    if (st.joined > 0u) Note(stringResource(R.string.link_sync_joined, st.joined.toInt()), Modifier.padding(vertical = 8.dp))
 }
 
 /** Song files on their way to another device, or coming from one ("다른 기기로 보내기" is in a song's and an album's menu). */

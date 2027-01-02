@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.settings
 
 import android.app.Activity
 import android.os.SystemClock
+import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
@@ -30,11 +31,13 @@ import com.oneuibook.siren.next.browse.Group
 import com.oneuibook.siren.next.browse.GroupRow
 import com.oneuibook.siren.next.browse.GroupSeparator
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.link.At
 import com.oneuibook.siren.next.link.Giving
 import com.oneuibook.siren.next.link.Link
 import com.oneuibook.siren.next.link.ended
 import com.oneuibook.siren.next.link.wordsOf
 import com.oneuibook.siren.next.core.ffi.Pairing
+import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.core.ffi.pairCodeShown
 import com.oneuibook.siren.next.ui.put
 import kotlinx.coroutines.delay
@@ -57,20 +60,19 @@ internal fun LinkSettings(m: BrowseModel) {
         onDispose { owner.lifecycle.removeObserver(o) }
     }
     val peers by link.peers.collectAsState()
-    val running by link.running.collectAsState()
     // (the code goes when the page goes. Here, outside key(tick): inside it, every redraw by tick (a row's tap, coming
     // back to the app) ended the code it had just shown; 2.10.1, user 12-14 "코드띄우기 고장")
     DisposableEffect(link) { onDispose { link.cancelPairing() } }
     androidx.compose.runtime.key(tick) {
         val on = link.on
         Group(null) { Toggle(BIcon.DEVICE, stringResource(R.string.link_on), on) { link.setOn(it); tick++ } }
-        if (on) LinkOn(m, link, peers, running) { tick++ } else Caption(stringResource(R.string.link_note))
+        if (on) LinkOn(m, link, peers) { tick++ } else Caption(stringResource(R.string.link_note))
     }
 }
 
 /** The page below the switch while it is on. */
 @Composable
-private fun LinkOn(m: BrowseModel, link: Link, peers: List<com.oneuibook.siren.next.core.ffi.Peer>, running: Boolean, changed: () -> Unit) {
+private fun LinkOn(m: BrowseModel, link: Link, peers: List<Peer>, changed: () -> Unit) {
     val ctx = LocalContext.current
     if (!link.permitted()) {
         Group(null) {
@@ -127,18 +129,50 @@ private fun LinkOn(m: BrowseModel, link: Link, peers: List<com.oneuibook.siren.n
         if (!naming) GroupRow(stringResource(R.string.link_name), BIcon.PROFILE, link.name(), { name.put(link.name()); naming = true })
         else Field(name, stringResource(R.string.link_name), stringResource(R.string.save)) { link.setName(name.text.toString()); naming = false; changed() }
     }
-    if (paired) Group(stringResource(R.string.link_found)) {
-        if (peers.isEmpty()) GroupRow(stringResource(if (running) R.string.link_searching else R.string.link_none_found), BIcon.CLOCK)
-        peers.forEach { p ->
-            GroupRow(p.name, BIcon.DEVICE, if (p.title.isNotEmpty()) listOf(p.title, p.artist).filter { it.isNotEmpty() }.joinToString(" · ")
-                else stringResource(R.string.link_idle))
+    if (paired) { Devices(link, peers); Parcels(link); SyncRows(peers.isNotEmpty()); LooksToo(); LinkShareNote() }
+    val problem by link.problems.collectAsState()
+    if (problem.startsWith(Link.CLOCK)) Caption(stringResource(R.string.link_problem_clock))
+    else if (problem.isNotEmpty()) Caption(stringResource(R.string.link_problem, problem))
+    Caption(stringResource(R.string.link_note))
+}
+
+/** The user's other devices, each with how it stands to this one. */
+@Composable
+private fun Devices(link: Link, peers: List<Peer>) {
+    val ctx = LocalContext.current
+    val met by link.met.collectAsState()
+    val reach by link.reach.collectAsState()
+    val all = reach.devices(peers, met)
+    Group(stringResource(R.string.link_found)) {
+        if (all.isEmpty()) GroupRow(stringResource(if (reach.running && !reach.looked) R.string.link_searching else R.string.link_none_found), BIcon.CLOCK)
+        all.forEachIndexed { i, d ->
+            if (i > 0) GroupSeparator()
+            GroupRow(d.name, BIcon.DEVICE, wordsOf(ctx, d)) {}
         }
     }
-    if (paired) { Parcels(link); LooksToo(); LinkShareNote() }
-    val problem by link.problems.collectAsState()
-    if (problem.isNotEmpty()) Caption(stringResource(R.string.link_problem, problem))
-    if (problem.startsWith(Link.CLOCK)) Caption(stringResource(R.string.link_problem_clock))
-    Caption(stringResource(R.string.link_note))
+    if (all.any { it.at == At.NOT_FOUND }) Caption(stringResource(R.string.link_not_found_note))
+}
+
+/** How far what the devices keep the same is, and "다시 맞추기" where that came to a stop. */
+@Composable
+private fun SyncRows(inReach: Boolean) {
+    val ctx = LocalContext.current
+    val share = (ctx.applicationContext as SirenApp).share
+    val st by share.status.collectAsState()
+    DisposableEffect(share) { onDispose { share.seen() } }
+    val (title, line) = wordsOf(ctx, st) { at ->
+        DateUtils.formatDateTime(ctx, at, DateUtils.FORMAT_SHOW_TIME or if (DateUtils.isToday(at)) 0 else DateUtils.FORMAT_SHOW_DATE)
+    } ?: return
+    val stopped = st.of == 0u && st.trouble != null
+    Group(stringResource(R.string.link_sync_group)) {
+        GroupRow(title, if (stopped) BIcon.INFO else BIcon.REPEAT, line) {}
+        if (stopped && inReach) {
+            GroupSeparator()
+            GroupRow(stringResource(R.string.link_sync_again), BIcon.REPEAT, onClick = { share.again() })
+        }
+    }
+    if (stopped && !inReach) Caption(stringResource(R.string.link_sync_later))
+    if (st.joined > 0u) Caption(stringResource(R.string.link_sync_joined, st.joined.toInt()))
 }
 
 /** Song files on their way to another device, or coming from one ("다른 기기로 보내기" is in a song's and an album's menu). */
@@ -183,14 +217,11 @@ private fun LooksToo() {
     Caption(stringResource(R.string.link_looks_note))
 }
 
-/** Siren 링크 L3: what stays the same on the paired devices, and when something last came from one. */
+/** Siren 링크 L3: what stays the same on the paired devices. */
 @Composable
 private fun LinkShareNote() {
     val share = (LocalContext.current.applicationContext as SirenApp).share
-    val st by share.status.collectAsState()
     Caption(stringResource(R.string.link_sync_note))
-    if (st.lastAt > 0L) Caption(stringResource(R.string.link_sync_last, st.from,
-        android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(st.lastAt))))
     val covers by share.covers.waiting.collectAsState()
     if (covers.coming > 0) Caption(stringResource(R.string.link_covers_coming, covers.coming))
     if (covers.full > 0) Caption(stringResource(R.string.link_covers_full, covers.full))

@@ -36,11 +36,17 @@ mod looks;
 mod lyrics;
 mod playlists;
 mod servers;
+mod state;
+
+use state::{Came, Round};
+pub use state::{NotSynced, ROOM, SyncTrouble, Syncing};
 
 /// Changes one after another go together.
 const SOON: Duration = Duration::from_secs(2);
 /// A device that doesn't answer with a piece of a file by then is not waited for.
 const PATIENCE: Duration = Duration::from_secs(10);
+/// The same with a document it has otherwise: it reads and packs all of its own first.
+const DOC_PATIENCE: Duration = Duration::from_secs(20);
 /// Between two pieces of a file: the main threads of both devices carry them, beside what moves on the screen.
 const PACE: Duration = Duration::from_millis(40);
 /// Most characters of a packed document in one word: a frame of the link is at most 1 MiB.
@@ -50,6 +56,8 @@ const DOC_PART: usize = 256 * 1024;
 const MOST_PARTS: usize = 128;
 /// In a digest: this device takes documents in pieces.
 const LONG: &str = "long";
+/// In a digest: its device wants this one's too. (One of before sends what the other lacks, and no digest.)
+const AGAIN: &str = "again";
 
 /// A song's timing as the user set it: the shift (ms) and where the singing starts (-1 not marked).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,8 +126,10 @@ pub trait Home: Send + Sync {
     /// A document's text packed (gzip, then Base64), and unpacked again: None when it is broken, or too long to be one.
     fn pack(&self, text: &str) -> String;
     fn unpack(&self, packed: &str) -> Option<String>;
-    /// Something new came from `device`.
-    fn came(&self, device: &str);
+    /// How far the exchange is, each time that is another.
+    fn synced(&self, s: Syncing);
+    /// Bytes free where the things are kept.
+    fn room(&self) -> i64;
 
     /// The song files here; none while they are not read.
     fn files(&self) -> Vec<PhoneSong>;
@@ -206,6 +216,14 @@ pub struct Exchange {
     long: HashSet<String>,
     /// What came so far of the document on its way from a device: they send one after another.
     coming: HashMap<String, Coming>,
+    /// What each device said it has otherwise, the one that said so last at the end.
+    rounds: Vec<Round>,
+    /// The documents that ever came.
+    arrived: u64,
+    /// When this device last had the same as another, and which.
+    same: (i64, String),
+    /// See [`Syncing::joined`].
+    joined: u32,
 }
 
 struct Coming {
@@ -252,6 +270,10 @@ impl Exchange {
             songs_read: false,
             long: HashSet::new(),
             coming: HashMap::new(),
+            rounds: Vec::new(),
+            arrived: 0,
+            same: (0, String::new()),
+            joined: 0,
         }
     }
 
@@ -275,13 +297,13 @@ impl Exchange {
     /// `peer` came into reach.
     pub fn met(&mut self, peer: &str) -> Vec<Word> {
         self.coming.remove(peer);
-        let mut out = vec![self.digest(peer)];
+        let mut out = vec![self.digest(peer, false)];
         self.files.may_have(peer);
         out.extend(self.files.ask());
         out
     }
 
-    fn digest(&mut self, peer: &str) -> Word {
+    fn digest(&mut self, peer: &str, again: bool) -> Word {
         let mut d = Object::new();
         for k in &mut self.kinds {
             k.prepare();
@@ -291,7 +313,8 @@ impl Exchange {
                 }
             }
         }
-        (peer.into(), DIG, Object::new().put("d", d).put(LONG, true).into())
+        let body = Object::new().put("d", d).put(LONG, true).put_if(again, AGAIN, true);
+        (peer.into(), DIG, body.into())
     }
 
     pub fn heard(&mut self, from: &str, name: &str, kind: &str, body: &Value) -> Vec<Word> {
@@ -302,12 +325,25 @@ impl Exchange {
                 } else {
                     self.long.remove(from);
                 }
-                body.child("d").map(|d| self.compared(from, d)).unwrap_or_default()
+                let mut out = Vec::new();
+                if body.bool(AGAIN, false) {
+                    out.push(self.digest(from, false));
+                }
+                if let Some(d) = body.child("d") {
+                    out.extend(self.compared(from, name, d));
+                }
+                out
             }
-            DOC => self.doc_came(from, name, &body.text("n"), &body.text("z")),
+            DOC => {
+                self.says_more(from, name);
+                self.doc_came(from, &body.text("n"), &body.text("z"))
+            }
             DOC_PIECE => match self.piece_came(from, body) {
-                Some(whole) => self.doc_came(from, name, &whole.name, &whole.packed),
-                None => Vec::new(),
+                Some(whole) => self.doc_came(from, &whole.name, &whole.packed),
+                None => {
+                    self.arrived += 1;
+                    Vec::new()
+                }
             },
             WANT => vec![self.files.wanted(from, body)],
             PART => {
@@ -318,8 +354,8 @@ impl Exchange {
         }
     }
 
-    fn doc_came(&mut self, from: &str, device: &str, name: &str, packed: &str) -> Vec<Word> {
-        let mut out = self.came(from, device, name, packed);
+    fn doc_came(&mut self, from: &str, name: &str, packed: &str) -> Vec<Word> {
+        let mut out = self.came(from, name, packed);
         self.files.may_have(from);
         out.extend(self.files.ask());
         out
@@ -365,8 +401,9 @@ impl Exchange {
         self.files.ask().into_iter().collect()
     }
 
-    fn compared(&mut self, from: &str, theirs: &Value) -> Vec<Word> {
+    fn compared(&mut self, from: &str, device: &str, theirs: &Value) -> Vec<Word> {
         let mut out = Vec::new();
+        let mut mine = HashMap::new();
         let long = self.long.contains(from);
         for k in &mut self.kinds {
             k.prepare();
@@ -374,16 +411,18 @@ impl Exchange {
                 let Some(text) = k.here(&key).map(|v| v.written()) else {
                     continue;
                 };
-                let name = k.name(&key);
-                if theirs.text(&name) != hash(&text) {
+                let (name, hash) = (k.name(&key), hash(&text));
+                if theirs.text(&name) != hash {
                     out.extend(words(&*self.home, from, &name, &text, long));
                 }
+                mine.insert(name, hash);
             }
         }
+        self.round(from, device, theirs, &mine);
         out
     }
 
-    fn came(&mut self, from: &str, device: &str, name: &str, packed: &str) -> Vec<Word> {
+    fn came(&mut self, from: &str, name: &str, packed: &str) -> Vec<Word> {
         let Some(k) = self.kinds.iter_mut().find(|k| name.starts_with(k.prefix())) else {
             return Vec::new();
         };
@@ -392,6 +431,7 @@ impl Exchange {
             let key = k.key(&t).filter(|key| k.name(key) == name)?;
             Some((t, key))
         }) else {
+            self.arrived(from, name, Came::Unreadable);
             return Vec::new();
         };
         let mine = k.here(&key);
@@ -399,11 +439,21 @@ impl Exchange {
             Some(m) => k.merge(m, &theirs),
             None => theirs.clone(),
         };
-        let text = both.written();
-        if mine.is_none_or(|m| m.written() != text) && k.keep(&key, &both) {
-            self.home.came(device);
+        let (text, sent) = (both.written(), theirs.written());
+        let was = mine.map(|m| m.written());
+        if was.as_ref() != Some(&text) {
+            // (half a file is worse than none: it is asked for again by the next digest)
+            if self.home.room() < ROOM {
+                self.arrived(from, name, Came::NoRoom);
+                return Vec::new();
+            }
+            let kept = k.keep(&key, &both);
+            if kept && k.prefix() == playlists::PREFIX && was.is_some() && text != sent {
+                self.joined += 1;
+            }
         }
-        if text == theirs.written() {
+        self.arrived(from, name, Came::Well);
+        if text == sent {
             return Vec::new();
         }
         words(&*self.home, from, name, &text, self.long.contains(from))
@@ -415,7 +465,7 @@ impl Exchange {
         if std::mem::take(&mut self.songs_read) {
             // (the rows of a playlist find their files with nobody in reach too)
             self.kinds.iter_mut().for_each(|k| k.prepare());
-            out.extend(peers.iter().map(|p| self.digest(p)));
+            out.extend(peers.iter().map(|p| self.digest(p, false)));
         }
         for k in &mut self.kinds {
             for key in k.changed() {
@@ -481,6 +531,9 @@ pub struct Share(Sender<Job>);
 enum Job {
     Changed(Thing, String),
     Met(String),
+    Gone(String),
+    Again,
+    Seen,
     Heard {
         id: String,
         name: String,
@@ -509,6 +562,16 @@ impl Share {
     pub fn met(&self, peer: &str) {
         self.tell(Job::Met(peer.into()));
     }
+    pub fn gone(&self, peer: &str) {
+        self.tell(Job::Gone(peer.into()));
+    }
+    /// The user wants everything looked through once more.
+    pub fn again(&self) {
+        self.tell(Job::Again);
+    }
+    pub fn seen(&self) {
+        self.tell(Job::Seen);
+    }
     pub fn heard(&self, from: Peer, kind: &str, body: Value) {
         self.tell(Job::Heard {
             id: from.id,
@@ -524,13 +587,25 @@ fn safe(f: impl FnOnce() -> Vec<Word>) -> Vec<Word> {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or_default()
 }
 
+fn in_reach(l: &Link) -> Vec<String> {
+    l.now().peers.into_iter().map(|p| p.id).collect()
+}
+
 fn run(x: &mut Exchange, jobs: &Receiver<Job>, link: &Weak<Link>) {
     let mut push_at: Option<Instant> = None;
     // (the piece of a file waited for, and until when)
     let mut wait: Option<(u64, Instant)> = None;
     let mut next_piece: Option<(Instant, Word)> = None;
+    // (and the same of a document)
+    let mut owed: Option<(u64, Instant)> = None;
+    let mut told = Syncing::default();
     loop {
-        let times = [push_at, wait.map(|w| w.1), next_piece.as_ref().map(|n| n.0)];
+        let times = [
+            push_at,
+            wait.map(|w| w.1),
+            next_piece.as_ref().map(|n| n.0),
+            owed.map(|w| w.1),
+        ];
         let job = match times.into_iter().flatten().min() {
             Some(t) => jobs.recv_timeout(t.saturating_duration_since(Instant::now())),
             None => jobs.recv().map_err(RecvTimeoutError::from),
@@ -545,14 +620,27 @@ fn run(x: &mut Exchange, jobs: &Receiver<Job>, link: &Weak<Link>) {
                 })
             }
             Ok(Job::Met(peer)) => safe(|| x.met(&peer)),
+            Ok(Job::Gone(peer)) => {
+                x.gone(&peer);
+                Vec::new()
+            }
+            Ok(Job::Again) => {
+                let Some(peers) = link.upgrade().map(|l| in_reach(&l)) else {
+                    return;
+                };
+                safe(|| x.again(&peers))
+            }
+            Ok(Job::Seen) => {
+                x.seen();
+                Vec::new()
+            }
             Ok(Job::Heard { id, name, kind, body }) => safe(|| x.heard(&id, &name, &kind, &body)),
             Err(RecvTimeoutError::Timeout) => Vec::new(),
             Err(RecvTimeoutError::Disconnected) => return,
         };
         let Some(l) = link.upgrade() else { return };
         if push_at.take_if(|t| *t <= now).is_some() {
-            let peers: Vec<String> = l.now().peers.into_iter().map(|p| p.id).collect();
-            words.extend(safe(|| x.push(&peers)));
+            words.extend(safe(|| x.push(&in_reach(&l))));
         }
         if wait.take_if(|w| w.1 <= now).is_some() {
             words.extend(safe(|| x.late()));
@@ -560,6 +648,21 @@ fn run(x: &mut Exchange, jobs: &Receiver<Job>, link: &Weak<Link>) {
         let piece = x.waited();
         if piece != wait.map(|w| w.0) {
             wait = piece.map(|n| (n, now + PATIENCE));
+        }
+        if owed.take_if(|w| w.1 <= now).is_some() {
+            words.extend(safe(|| x.silent()));
+        }
+        let doc = x.awaited();
+        if doc.is_none() || doc != owed.map(|w| w.0) {
+            owed = doc.map(|n| (n, now + DOC_PATIENCE));
+        }
+        let state = x.state();
+        if state != told {
+            told = state.clone();
+            safe(|| {
+                x.home.synced(state);
+                Vec::new()
+            });
         }
         if let Some((_, (to, kind, body))) = next_piece.take_if(|n| n.0 <= now) {
             l.post_sync(to, kind, body);

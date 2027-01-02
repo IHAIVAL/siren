@@ -35,11 +35,16 @@ mod acct;
 mod hand;
 mod pairing;
 mod parcel;
+mod reach;
 mod rest;
 
 pub use acct::{Passing, Taking};
 pub use parcel::{Kept, PARCEL_MAX, Parcel, ParcelState};
+pub use reach::LOOK_MS;
 pub use rest::REST_MS;
+
+/// How [`Status::problem`] begins when it is about another device's clock.
+pub const CLOCK: &str = "clock: ";
 
 pub const IDLE_MS: i64 = 60_000;
 /// A hand-over waits this long for the other device's "got"; nothing changes here without it.
@@ -236,6 +241,14 @@ pub struct Status {
     /// What went wrong on the network last, "" nothing. With "clock: " another device's clock is that far from this one's, and
     /// the two do not hear each other.
     pub problem: String,
+    /// The devices, by their ids, whose clock is too far from this one's for the two to hear each other.
+    pub other_time: Vec<String>,
+    /// Those not in reach that may be in a moment: they were just now, or their names were just found.
+    pub coming: Vec<String>,
+    /// The link has looked for [`LOOK_MS`]: who is not in reach by now is not to be found here.
+    pub looked: bool,
+    /// There is a network to look in.
+    pub wifi: bool,
     /// The user's sign-ins on their way from here to another device, and from another to here.
     pub passing: Passing,
     pub taking: Taking,
@@ -287,6 +300,8 @@ enum Due {
     /// The device the sign-ins went to says nothing of them.
     PassUnsure,
     TakeNotFound,
+    /// What is said of a device that is not in reach is another by now.
+    Reach,
 }
 
 /// Why a song goes to another device.
@@ -466,7 +481,8 @@ struct Desk {
     last_way: Way,
     problem: String,
     /// The device whose clock `problem` is about.
-    off: Option<String>,
+    off: Vec<String>,
+    reach: reach::Reach,
     peers: Vec<Peer>,
     /// The Sirens whose playback changed since Spotify was asked about it.
     moved: HashSet<String>,
@@ -637,7 +653,8 @@ impl Link {
             net: None,
             last_way: 0,
             problem: String::new(),
-            off: None,
+            off: Vec::new(),
+            reach: reach::Reach::default(),
             peers: Vec::new(),
             moved: HashSet::new(),
             told: None,
@@ -784,6 +801,7 @@ impl Link {
         self.run(move |d| {
             let Some(n) = &mut d.net else { return };
             n.seen.clear();
+            d.looks_from_now(there);
             if there {
                 d.me.shell.look(Service::Siren);
             } else {
@@ -802,6 +820,9 @@ impl Link {
                 };
                 n.seen.insert(id.clone(), name);
                 d.dial(&id);
+                if d.peers.iter().all(|p| p.id != id) {
+                    d.comes(id);
+                }
             }
             Service::Pairing => d.pair_found(name),
         });
@@ -821,7 +842,7 @@ impl Link {
     /// The system could not announce or look: `problem` for the settings page.
     pub fn trouble(&self, what: Service, problem: String, looking: bool) {
         self.run(move |d| match what {
-            Service::Siren => (d.problem, d.off) = (problem, None),
+            Service::Siren => d.problem = problem,
             Service::Pairing if looking && d.pairing == Pairing::Joining => d.pairing_over(Pairing::Failed),
             Service::Pairing => {}
         });
@@ -1049,6 +1070,20 @@ impl Link {
         }
     }
 
+    /// What is kept the same is looked through once more with every device in reach.
+    pub fn sync_again(&self) {
+        if let Some(s) = self.shared.share.get() {
+            s.again();
+        }
+    }
+
+    /// The user has seen what was put together ([`crate::share::Syncing::joined`]).
+    pub fn sync_seen(&self) {
+        if let Some(s) = self.shared.share.get() {
+            s.seen();
+        }
+    }
+
     /// A word of the share for another device, dropped when that is not in reach. From any thread.
     pub(crate) fn post_sync(&self, to: String, kind: &'static str, body: Value) {
         self.shared.post(move |d| {
@@ -1065,6 +1100,7 @@ impl Desk {
             let at = |p: &Peer| Some((p.id.clone(), hub?.heard_at(&p.id)?));
             *hold(&self.me.heard) = self.peers.iter().filter_map(at).collect();
         }
+        let clock = self.me.shell.clock();
         let status = Status {
             peers: self.peers.clone(),
             running: self.net.is_some(),
@@ -1081,6 +1117,10 @@ impl Desk {
                 || self.sign_ins_move(),
             parcels: self.parcels.iter().map(|p| p.shown.clone()).collect(),
             problem: self.problem.clone(),
+            other_time: self.off.clone(),
+            coming: self.reach.coming(clock),
+            looked: self.hub.is_some() && self.reach.looked(clock),
+            wifi: self.reach.wifi(),
             passing: self.passing.clone(),
             taking: self.taking.clone(),
         };
@@ -1128,6 +1168,7 @@ impl Desk {
                 }
             }
             Due::TellVolume => self.tell(true),
+            Due::Reach => self.reach_later(),
             Due::PushState => self.push_state(),
             Due::PushVolume => self.push_volume(),
             Due::SendVolume => self.send_volume(),
@@ -1217,7 +1258,7 @@ impl Desk {
             return;
         };
         self.problem.clear();
-        self.off = None;
+        self.off.clear();
         let door = match self.me.shell.listens().then(Door::open).transpose() {
             Ok(d) => d,
             Err(e) => {
@@ -1278,6 +1319,7 @@ impl Desk {
         let seal = Seal::new(&code::key(secret), &code::group(secret));
         self.hub = Some(Hub::new(&self.me.my_id, seal));
         self.carrier = Some(carrier);
+        self.looks_from_now(true);
         self.tell_of_me();
     }
 
@@ -1297,9 +1339,11 @@ impl Desk {
         self.carrier = None;
         self.met.clear();
         self.peers.clear();
+        self.reach = reach::Reach::default();
+        self.cancel(Due::Reach);
         self.watchers.clear();
         self.problem.clear();
-        self.off = None;
+        self.off.clear();
         self.lose_remote();
     }
 
@@ -1392,7 +1436,8 @@ impl Desk {
                 }
                 Out::Peers => self.peers_changed(),
                 Out::NewWay(id) => {
-                    if self.off.take_if(|o| *o == id).is_some() {
+                    self.off.retain(|o| *o != id);
+                    if self.off.is_empty() && self.problem.starts_with(CLOCK) {
                         self.problem.clear();
                     }
                     for h in [&mut self.handing, &mut self.unsure].into_iter().flatten() {
@@ -1401,8 +1446,8 @@ impl Desk {
                     self.watch_again(&id);
                 }
                 Out::Clock(id, by) => {
-                    self.problem = format!("clock: {} s", by / 1_000);
-                    self.off = Some(id);
+                    self.problem = format!("{CLOCK}{} s", by / 1_000);
+                    self.off.push(id);
                 }
                 Out::Heard(h) => self.heard(*h),
             }
@@ -1414,6 +1459,11 @@ impl Desk {
         let Some(h) = &self.hub else { return };
         let now = h.peers().to_vec();
         let before = std::mem::replace(&mut self.peers, now);
+        self.who_went(&before);
+        if let Some(s) = self.me.share.get() {
+            let went = before.iter().filter(|p| self.peers.iter().all(|now| now.id != p.id));
+            went.for_each(|p| s.gone(&p.id));
+        }
         let friends = Peer::friends(&self.peers);
         if Peer::friends(&before) != friends {
             self.talk(|h, now| h.set_others(friends, now));

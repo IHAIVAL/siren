@@ -62,8 +62,8 @@ class SettingsBackup(
             "link_id", "link_name",
             // the device it is the remote of
             "link_remote",
-            // the devices of its group, as they told of themselves
-            "link_friends",
+            // the devices of its group, as they told of themselves, and when it was last the same as one of them
+            "link_friends", "link_met", "link_synced",
             // whether this PC waits for others to come to it (it opens a port, and Windows asks about that)
             "link_listen",
             // whether this device looks as the others do, and when each look was set here

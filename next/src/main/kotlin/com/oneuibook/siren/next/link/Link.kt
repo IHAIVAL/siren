@@ -74,16 +74,20 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     val lent = LentSongs(File(app.filesDir, LentSongs.FILE), app.io)
     private val parcelFlow = MutableStateFlow<List<Parcel>>(emptyList())
 
-    private val peerFlow = MutableStateFlow<List<Peer>>(emptyList())
+    internal val peerFlow = MutableStateFlow<List<Peer>>(emptyList())
     private val runningFlow = MutableStateFlow(false)
     private val pairingFlow = MutableStateFlow<Pairing>(Pairing.Idle)
     private val problemFlow = MutableStateFlow("")
 
     /** The user's other Sirens reachable now (the output list, Settings > 내 Siren 기기). */
     override val peers: StateFlow<List<Peer>> = peerFlow
-    private val known = Friends(prefs)
+    internal val known = Friends(prefs) { wall() }
     /** Whose a player on Spotify Connect is, in reach over the link or not ([Outputs.friendOf]). */
     val friends: StateFlow<List<Friend>> = known.all
+    /** The user's devices that were in reach not long ago, and what is known of them while they are not. */
+    val met: StateFlow<List<Met>> = known.met
+    internal val reachFlow = MutableStateFlow(Reach())
+    val reach: StateFlow<Reach> = reachFlow
     override fun glyph(peer: Peer) = Outputs.sirenGlyph(peer.form)
     /** Looking for and talking to the others now. */
     val running: StateFlow<Boolean> = runningFlow
@@ -365,6 +369,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
                 main.post { app.local.queueChanged() }
             }
             runningFlow.value = n.running
+            reachFlow.value = Reach(n)
             pairingFlow.value = n.pairing
             problemFlow.value = n.problem
             handover.told(n.passing, n.taking)

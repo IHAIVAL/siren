@@ -1,11 +1,15 @@
 package com.oneuibook.siren.next.desktop
 
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.core.ffi.NotSynced
 import com.oneuibook.siren.next.core.ffi.Pairing
+import com.oneuibook.siren.next.core.ffi.SyncTrouble
+import com.oneuibook.siren.next.core.ffi.Syncing
 import com.oneuibook.siren.next.core.ffi.pairCodeShown
 import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
 import com.oneuibook.siren.next.desktop.design.TAG_MENU
@@ -13,6 +17,7 @@ import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
 import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
+import com.oneuibook.siren.next.link.Reach
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.settings.Ground
@@ -55,6 +60,12 @@ class LinkScreenTest : PcWindowRig() {
         while (other.library.songs.size < app.library.songs.size || other.folders.scan.value.unread != null) { check(System.nanoTime() < until) { "no songs there" }; Thread.sleep(20) }
     }
 
+    /** The page is turned down until that shows. */
+    private fun down(there: () -> Boolean) {
+        mouse(PointerEventType.Move, 870f, 400f)
+        var n = 0
+        while (!there() && n++ < 20) { mouse(PointerEventType.Scroll, 870f, 400f, wheel = 1f); shot("link_down", 0.5f) }
+    }
     private fun inMenu(words: String) = findAll(words = words).filter { r -> findAll(TAG_MENU).any { it.contains(r.center) } }
     private fun pick(words: String) = inMenu(words).first().center.let { click(it.x, it.y) }
 
@@ -106,6 +117,7 @@ class LinkScreenTest : PcWindowRig() {
         ui { other.browse.app.setTheme("dark"); other.share.looks.setOn(true); app.browse.open(Route.Settings("link")) }
         shot("link_looks_off", 3f)
         assertEquals("off here", "system", app.browse.app.theme.value)
+        down { findAll(TAG_SWITCH, row).isNotEmpty() }
         find(TAG_SWITCH, row).center.let { click(it.x, it.y) }
         shotUntil("link_looks_on") { app.browse.app.theme.value == "dark" }
         assertEquals("dark", app.browse.app.theme.value)
@@ -122,6 +134,45 @@ class LinkScreenTest : PcWindowRig() {
         ui { app.browse.app.setAccent("teal") }
         shotUntil("link_looks_back") { other.browse.app.accentKey.value == "teal" }
         assertEquals("teal", other.browse.app.accentKey.value)
+    }
+
+    /** User's spec 01-02 §9.2, §12.3: a device that was away was not on the page at all, and a sync that stopped looked like one that was done. */
+    @Test fun `the page says how each device stands, and how far what they keep the same is`() {
+        another()
+        ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
+        fun says(id: Int, vararg of: Any) = findAll(words = app.getString(id, *of)).isNotEmpty()
+        shotUntil("link_state_met") { app.link.peers.value.isNotEmpty() }
+        ui { app.browse.open(Route.Settings("link")) }
+        shot("link_state_top", 0.6f)
+        down { says(R.string.link_sync_group) && says(R.string.link_looks) }
+        shotUntil("link_state_here") { says(R.string.link_at_here, app.getString(R.string.link_idle)) && says(R.string.link_sync_done) }
+        assertTrue(says(R.string.link_at_here, app.getString(R.string.link_idle)) && says(R.string.link_sync_done))
+        ui { other.link.setOn(false) }
+        shotUntil("link_state_again") { says(R.string.link_at_again) }
+        assertTrue("its row stays", findAll(words = "거실 태블릿").isNotEmpty() && says(R.string.link_at_again))
+
+        // (what half a minute or a full disk would bring)
+        fun now(reach: Reach, sync: Syncing = app.share.status.value) = ui { app.link.reachFlow.value = reach; app.share.flow.value = sync }
+        val none = Syncing(0u, 0u, 0L, "", null, 0u)
+        now(Reach(running = true, looked = true), none.copy(trouble = SyncTrouble("거실 태블릿", NotSynced.CUT, 3u)))
+        shot("link_state_not_found", 0.6f)
+        assertTrue(says(R.string.link_at_not_found) && says(R.string.link_not_found_note))
+        assertTrue(says(R.string.link_sync_failed) && says(R.string.link_sync_cut, "거실 태블릿", 3) && says(R.string.link_sync_later))
+        assertFalse("nobody is there to ask", says(R.string.link_sync_again))
+        now(Reach(running = true, otherTime = app.link.met.value.map { it.id }.toSet()), none.copy(done = 4u, of = 12u))
+        shot("link_state_clock", 0.6f)
+        assertTrue(says(R.string.link_at_clock) && says(R.string.link_sync_going) && says(R.string.link_sync_count, 4, 12))
+
+        // it is there again: by itself, and the button looks through everything once more
+        ui { other.link.setOn(true) }
+        shotUntil("link_state_there") { says(R.string.link_at_here, app.getString(R.string.link_idle)) }
+        // (the two look through everything again by themselves, and say so in between)
+        shotUntil("link_state_full") { now(app.link.reach.value, none.copy(trouble = SyncTrouble("거실 태블릿", NotSynced.NO_ROOM, 2u), joined = 2u)); says(R.string.link_sync_full, "거실 태블릿", 2) }
+        assertTrue(says(R.string.link_sync_full, "거실 태블릿", 2) && says(R.string.link_sync_joined, 2))
+        val before = System.currentTimeMillis()
+        press(words = app.getString(R.string.link_sync_again))
+        shotUntil("link_state_done") { says(R.string.link_sync_done) }
+        assertTrue("${app.share.status.value}", app.share.status.value.at >= before)
     }
 
     @Test fun `a code is shown here, and goes with the page`() {

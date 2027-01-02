@@ -5,12 +5,12 @@ use siren_link::here::{Here, Play, Press, Queue};
 use siren_link::hub::{Heard, Hub, Out, Way};
 use siren_link::lane::{Lender, Lent, Trouble, What};
 use siren_link::link::{
-    About, GOT_MS, HELD_MS, IDLE_MS, Kept, LENT_MS, Link, MOVE_MS, NO_WORD_MS, Note, Pairing, Parcel, ParcelState,
-    Passing, QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, UNSURE_MS,
+    About, GOT_MS, HELD_MS, IDLE_MS, Kept, LENT_MS, LOOK_MS, Link, MOVE_MS, NO_WORD_MS, Note, Pairing, Parcel,
+    ParcelState, Passing, QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, UNSURE_MS,
 };
 use siren_link::net::Carrier;
 use siren_link::seal::Seal;
-use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Thing, Timing};
+use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Syncing, Thing, Timing};
 use siren_link::wire::{Peer, Session, Song, Sounds, Stamp};
 use siren_link::{code, link, same_file};
 use siren_play::host::Far;
@@ -2941,6 +2941,36 @@ fn a_remote_shows_the_place_by_its_own_clock() {
     }
 }
 
+/// User's spec 01-02 §9.2: what the settings page says of a device that is not in reach.
+#[test]
+fn a_device_that_went_is_looked_for_and_then_not_to_be_found() {
+    let w = Arc::<World>::default();
+    let (a, b) = (w.device("phonephone", "S20"), w.device("tabtabtab1", "탭 S10+"));
+    let says = |a: &Device| {
+        let now = a.link().now();
+        (now.coming, now.looked)
+    };
+    w.wire(&a, &b);
+    assert_eq!(says(&a), (vec![], false));
+    w.pass(LOOK_MS, &[&a, &b]);
+    assert_eq!(says(&a), (vec![], true), "it has looked, and that one is there");
+
+    a.link().closed(a.way_of(&b));
+    w.cut(&b);
+    assert_eq!(
+        says(&a),
+        (vec![b.id.clone()], true),
+        "it may be there again in a moment"
+    );
+    w.pass(LOOK_MS - 1, &[&a]);
+    assert_eq!(says(&a).0, std::slice::from_ref(&b.id));
+    w.pass(1, &[&a]);
+    assert_eq!(says(&a), (vec![], true));
+    w.mend(&a, &b);
+    assert_eq!(a.peer(&b.id).name, "탭 S10+");
+    assert!(a.link().now().coming.is_empty() && a.link().now().wifi);
+}
+
 #[test]
 fn a_device_whose_clock_is_two_minutes_off_is_named_as_the_problem() {
     let w = Arc::<World>::default();
@@ -2949,6 +2979,7 @@ fn a_device_whose_clock_is_two_minutes_off_is_named_as_the_problem() {
     w.wire(&a, &b);
     assert!(a.link().now().peers.is_empty() && b.link().now().peers.is_empty());
     assert_eq!(a.link().now().problem, "clock: 120 s");
+    assert_eq!(a.link().now().other_time, ["tabtabtab1"]);
     assert_eq!(b.link().now().problem, "clock: -120 s");
 
     // put right: the next way is as any other, and nothing is wrong any more
@@ -2957,6 +2988,7 @@ fn a_device_whose_clock_is_two_minutes_off_is_named_as_the_problem() {
     w.mend(&a, &b);
     assert_eq!(a.peer("tabtabtab1").name, "탭 S10+");
     assert_eq!([a.link().now().problem, b.link().now().problem], ["", ""]);
+    assert!(a.link().now().other_time.is_empty());
 }
 
 #[test]
@@ -3412,11 +3444,13 @@ fn spotify_is_asked_once_when_another_siren_changes_what_it_plays() {
 struct OneCover {
     dir: Scratch,
     cover: Mutex<Option<Cover>>,
+    told: Mutex<Vec<Syncing>>,
+    now: AtomicI64,
 }
 
 impl Home for OneCover {
     fn now(&self) -> i64 {
-        START
+        self.now.load(SeqCst)
     }
     fn pack(&self, text: &str) -> String {
         text.into()
@@ -3424,7 +3458,12 @@ impl Home for OneCover {
     fn unpack(&self, packed: &str) -> Option<String> {
         Some(packed.into())
     }
-    fn came(&self, _: &str) {}
+    fn synced(&self, s: Syncing) {
+        self.told.lock().unwrap().push(s);
+    }
+    fn room(&self) -> i64 {
+        i64::MAX
+    }
     fn files(&self) -> Vec<PhoneSong> {
         Vec::new()
     }
@@ -3490,6 +3529,8 @@ fn shares(d: &Arc<Device>) -> Arc<OneCover> {
     let app = Arc::new(OneCover {
         dir,
         cover: Mutex::default(),
+        told: Mutex::default(),
+        now: START.into(),
     });
     let x = Exchange::new(&d.id, places, app.clone());
     d.link().keep_same(Share::start(x, Arc::downgrade(d.link())));
@@ -3524,6 +3565,35 @@ fn a_cover_put_on_one_reaches_the_others_with_its_file() {
     for d in [on_b, on_c] {
         assert_eq!(std::fs::read(d.dir.path(id)).unwrap(), file);
     }
+}
+
+/// User's spec 01-02 §12.3: whether what is kept the same is the same, which nothing said but for the last thing that came.
+#[test]
+fn how_far_the_exchange_is_is_told() {
+    let (w, a, b, _) = three();
+    let on_a = shares(&a);
+    let cover = Cover {
+        at: START,
+        ..Cover::default()
+    };
+    on_a.put_cover("t:spotify:abc", cover);
+    let on_b = shares(&b);
+    let last = |on: &OneCover| on.told.lock().unwrap().last().cloned().unwrap_or_default();
+    b.until("the same", |b| {
+        w.pump();
+        last(&on_b).with == b.peer(&a.id).name
+    });
+    let told = last(&on_b);
+    assert_eq!((told.done, told.of, told.at, told.trouble), (0, 0, START, None));
+    // nothing of it came again, and the button looks through everything anew
+    let n = on_b.told.lock().unwrap().len();
+    on_b.now.store(START + 5_000, SeqCst);
+    b.link().sync_again();
+    b.until("looked through again", |_| {
+        w.pump();
+        last(&on_b).at == START + 5_000
+    });
+    assert!(on_b.told.lock().unwrap().len() > n);
 }
 
 #[test]

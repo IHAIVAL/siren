@@ -248,6 +248,10 @@ pub struct Status {
     pub busy: bool,
     pub parcels: Vec<Parcel>,
     pub problem: String,
+    pub other_time: Vec<String>,
+    pub coming: Vec<String>,
+    pub looked: bool,
+    pub wifi: bool,
     pub passing: Passing,
     pub taking: Taking,
 }
