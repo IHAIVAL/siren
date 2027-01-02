@@ -88,6 +88,35 @@ class DeviceMenuShellTest : BehaviourRig() {
         assertNull(textAt(string(R.string.link_title)))
     }
 
+    /** User 01-02 "재생상태 동기화 안되는거": what plays moves by itself to the Siren that began last, also while the list stands open. */
+    @Test fun theOpenListGoesWithWhatPlays() {
+        lateinit var others: OldSirens
+        open("") {
+            others = OldSirens(app)
+            others.device("tabtab001", "내 태블릿", "TABLET")
+            app.store.update { it.copy(output = OutputDevice.THIS_PHONE) }
+        }
+        val host = MenuHost()
+        com.oneuibook.siren.next.PlayerMenus(app, act, host, {}, {}).output()
+        settle(300)
+        fun checked() = (host.shown as MenuHost.Pop).entries.filter { it.checkable }.map { it.title to it.checked }
+        assertEquals(listOf(string(R.string.this_phone) to true, "내 태블릿" to false), checked())
+        val opened = host.key
+        app.store.update { it.copy(output = OutputDevice("tabtab001", "내 태블릿", OutputDevice.Kind.SIREN, "TABLET")) }
+        settle(300)
+        assertEquals(listOf(string(R.string.this_phone) to false, "내 태블릿" to true), checked())
+        others.device("foldfold01", "Z Fold6", "FOLDABLE")
+        settle(300)
+        assertTrue("${checked()}", checked().any { it.first == "Z Fold6" })
+        assertEquals("no new opening", opened, host.key)
+        // (closed, it is over)
+        val last = checked()
+        host.dismiss()
+        app.store.update { it.copy(output = OutputDevice.THIS_PHONE) }
+        settle(300)
+        assertEquals(last, checked())
+    }
+
     @Test fun whatIsSaidInTheListIsNoRowToPress() {
         open("") { app.store.update { it.copy(output = OutputDevice.THIS_PHONE) } }
         list(string(R.string.this_phone))

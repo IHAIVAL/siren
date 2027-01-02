@@ -3,6 +3,7 @@ package com.oneuibook.siren.next
 import android.app.Activity
 import android.content.Intent
 import android.media.AudioManager
+import androidx.compose.runtime.snapshotFlow
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ItemMenu
@@ -17,6 +18,14 @@ import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.SongInfoLoad
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.takeWhile
 
 /**
  * The player's menus, each the 0.20.0 one (docs/NEXT_FIX_PLAN.md 17–20), shown through the one [MenuHost]:
@@ -32,6 +41,9 @@ class PlayerMenus(
 ) {
     private fun str(id: Int, vararg a: Any) = activity.getString(id, *a)
     private val outputs = OutputPick(app)
+    private val scope = MainScope()
+    /** The list of devices that is open, kept as things are. */
+    private var following: Job? = null
 
     /** Tap on the quality line (old audioInfoSheet): the song's quality, the output, mixer and volume, then the switches. */
     fun sound() {
@@ -110,10 +122,21 @@ class PlayerMenus(
             host.pop(build(connect, limited), anchor = a)
             // (N4: still open 5 s later: the list once more, rows replaced in place, so a device just switched on shows)
             val k = host.key
+            var heard = connect; var short = limited
             if (spotify) app.main.postDelayed({
                 if (host.key == k && host.shown != null && !host.closing)
-                    app.spotify.devices({ l -> app.main.post { if (host.key == k && host.shown != null) host.update(build(l, false)) } }, {})
+                    app.spotify.devices({ l -> app.main.post { if (host.key == k && host.shown != null) { heard = l; short = false; host.update(build(l, false)) } } }, {})
             }, Outputs.REFETCH_MS)
+            // (what plays moves by itself to the Siren that began last, 01-02: the check goes with it, and Sirens come and go, while it is open)
+            following?.cancel()
+            following = combine(app.store.state.map { it.output }.distinctUntilChanged(), app.link.peers, app.link.friends,
+                snapshotFlow { host.key == k && host.shown != null && !host.closing }) { _, _, _, open -> open }
+                .takeWhile { it }.onEach {
+                    val now = build(heard, short)
+                    // (nothing is laid out again where the list says the same)
+                    fun said(l: List<MenuEntry>?) = l?.map { Triple(it.title, it.checked, it.dim) }
+                    if (said(now) != said((host.shown as? MenuHost.Pop)?.entries)) host.update(now)
+                }.launchIn(scope)
         }
         if (spotify) outputs.devices { l, limited -> show(l, limited) }
         else show(null, false)
