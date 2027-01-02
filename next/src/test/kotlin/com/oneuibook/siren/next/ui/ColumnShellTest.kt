@@ -69,6 +69,30 @@ abstract class TabletRig : SmallMotionRig() {
         fun ClosedFloatingPointRange<Float>.mid() = (start + endInclusive) / 2f
         assertEquals("$what: the cover at the left end", art.t - row.t, art.l, 0.6f); assertEquals("$what: as far from its foot", art.t - row.t, row.b - art.b, 0.6f)
         val title = text(track.title).single(); val artist = text(track.artist).single(); val quality = inBar().single { it.config.getOrNull(QualitySteps) != null }.let(::box)
+        if (PlateauRows.lineWide(row.w)) {
+            val bar = row.t + PlateauRows.WIDE_BAR; val keys = row.t + PlateauRows.WIDE_KEYS
+            for ((n, b) in listOf("artist" to artist, "quality" to quality)) assertEquals("$what: $n under the title", title.l, b.l, 0.6f)
+            val letters = ArrayList<Float>(); var y = row.t + 4f
+            while (y < row.b - 2f) { if (generateSequence(title.l) { it + 0.5f }.takeWhile { it < title.l + 110f }.any { x -> apart(pic.at(x, y), pic.at(title.l - 4f, y)) > 60 }) letters += y; y += 0.5f }
+            assertEquals("$what: the names round the cover's middle: ${letters.first()}..${letters.last()}", art.cy, (letters.first() + letters.last()) / 2f, 2f)
+            val five = listOf(R.string.a11y_shuffle, R.string.a11y_previous, R.string.a11y_play, R.string.a11y_next, R.string.a11y_repeat).map(::button)
+            val plus = button(R.string.a11y_add); val device = button(R.string.lyrics_queue).offset(PlateauRows.LINE_STEP, 0f)
+            for (b in five + plus + device) assertEquals("$what: one line of buttons", keys, b.cy, 0.6f)
+            val seek = inBar().map(::box).filter { abs(it.cy - bar) < 1f && it.w > 300f }.minByOrNull { it.w }!!
+            val song = ink(seek.l - 4f, seek.r + 4f, bar - 10f, bar + 1f)
+            assertEquals("$what: $song round the five's middle", five[2].cx, song.mid(), 1.1f); assertTrue("$what: $song, no wider than it was asked", song.endInclusive - song.start <= 0.43f * w)
+            val played = ink(title.r + 4f, song.start - 3f, bar - 8f, bar + 6f); val length = ink(song.endInclusive + 3f, plus.l, bar - 8f, bar + 6f)
+            assertEquals("$what: a time as near each end: $played $song $length", song.start - played.endInclusive, length.start - song.endInclusive, 1.6f)
+            val add = ink(plus.l + 6f, plus.r - 6f, plus.cy - 3f, plus.cy + 2f); val loud = ink(plus.l + 6f, device.l + 6f, bar - 10f, bar + 1f)
+            assertEquals("$what: the volume $loud from ＋ $add", add.start, loud.start, 1.1f)
+            assertTrue("$what: $length then $loud", loud.start - length.endInclusive >= 30f)
+            val speaker = ink(loud.endInclusive + 3f, w - 4f, bar - 8f, bar + 8f).mid()
+            assertEquals("$what: the speaker under the output", device.cx, speaker, 1.3f)
+            fun thick(x: Float) = generateSequence(bar - 14f) { it + 0.5f }.takeWhile { it < bar + 14f }.count { apart(pic.at(x, it), pic.at(x, bar - 16f)) > 30 } / 2f
+            // (to a px of its picture)
+            assertEquals("$what: both bars as thick", thick(song.endInclusive - 20f), thick(loud.endInclusive - 20f), 1f)
+            return
+        }
         val bar = row.t + PlateauRows.LINE_BAR; val keys = row.t + PlateauRows.LINE_KEYS; val half = PlateauRows.LINE_THICK / 2f
         for ((n, b) in listOf("artist" to artist, "quality" to quality)) assertEquals("$what: $n under the title", title.l, b.l, 0.6f)
         val played = ink(title.l - 3f, title.l + PlateauRows.LINE_BAR_IN - 3f, bar - 6f, bar + 6f)
