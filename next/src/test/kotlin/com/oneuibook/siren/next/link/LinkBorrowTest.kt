@@ -36,7 +36,6 @@ class LinkBorrowTest {
         val a = app
         val e = Entry.fromJson(old)!!
         a.mixed.play(UnifiedPlaylists.Playlist("p1", "괴꽃", tracks = listOf(e)), 0, false)
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
         assertEquals(a.getString(R.string.link_song_away, a.getString(R.string.sig_away_other)), ShadowToast.getTextOfLatestToast())
         assertFalse(a.store.value.playback.playing)
         val s = a.library.song(e.trackId()!!.value)
