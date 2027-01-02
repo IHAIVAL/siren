@@ -197,7 +197,7 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
     val pen = rememberSearchPen(m, dark, look.accent)
     val searchOn = m.tab == Tab.SEARCH
     // (the one field is at the column's top, and by a rail in a pill at the page's foot, while that is there)
-    val foot by remember(m, way) { computedStateOf { m.tab == Tab.SEARCH && way.rail } }
+    val foot by remember(m, way) { computedStateOf { m.searching && way.rail } }
     val searchNow = animateFloatAsState(if (foot) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
     val fades by remember { computedStateOf { searchNow.value > 0.01f } }
     val low = fades || foot

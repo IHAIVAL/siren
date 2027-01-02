@@ -145,7 +145,7 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
 
     /** The one that is to play is the one in use, if that is possible now. [asked]: a song is about to be asked for. */
     private fun settle(asked: Boolean = false) {
-        val to = if (soloist.ready || hifi && soloist.hope && !(asked && anew)) soloist else web
+        val to = if (soloist.ready || hifi && soloist.hope && (soloist.renewing || !(asked && anew))) soloist else web
         if (to === use) return
         if (sounds && !asked) return
         change(to)

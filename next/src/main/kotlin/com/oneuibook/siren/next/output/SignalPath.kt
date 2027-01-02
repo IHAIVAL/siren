@@ -50,8 +50,8 @@ data class SignalFacts(
     /** Who plays it: the Rust core (Spotify's songs too, where they come through the pipe), Android's own player, Spotify's web player; [NONE]: nothing sounds now. */
     enum class Engine { NONE, CORE, PHONE, WEB }
 
-    /** Siren's settings that change the sound. [gain]: ReplayGain's factor for this song, 1 for none. [spotify]: that of Spotify's own volume bar. */
-    data class Settings(val crossfadeS: Int = 0, val gain: Float = 1f, val balance: Int = 0, val pauseFade: Boolean = false, val spotify: Float = 1f)
+    /** Siren's settings that change the sound. [gain]: ReplayGain's factor for this song, 1 for none. [spotify]: that of Spotify's own volume bar. [evened]: Spotify itself evens out the songs' loudness before Siren gets them. */
+    data class Settings(val crossfadeS: Int = 0, val gain: Float = 1f, val balance: Int = 0, val pauseFade: Boolean = false, val spotify: Float = 1f, val evened: Boolean = false)
 
     data class Volume(val index: Int, val max: Int, val db: Float? = null, val fixed: Boolean = false) {
         val percent: Int get() = if (max <= 0) 0 else (index * 100f / max).roundToInt()
@@ -150,7 +150,7 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
             f.came?.let { append("came in: ${it.hz} Hz ${encoding(it.encoding)}, ${it.channels} ch\n") }
             append("played by: ").append(f.engine.name.lowercase(Locale.ROOT)).append(if (f.trackHz > 0) ", handed over at ${f.trackHz} Hz" else "").append('\n')
             append("settings: crossfade ${f.set.crossfadeS} s, ReplayGain x${f.set.gain}, balance ${f.set.balance}, pause fade ${f.set.pauseFade}")
-                .append(if (f.set.spotify != 1f) ", Spotify's volume x${f.set.spotify}" else "").append('\n')
+                .append(if (f.set.spotify != 1f) ", Spotify's volume x${f.set.spotify}" else "").append(if (f.set.evened) ", loudness evened by Spotify" else "").append('\n')
             append("volume: ").append(f.volume?.let { "${it.index} of ${it.max}, ${it.db?.let { d -> "$d dB" } ?: "dB not known"}${if (it.fixed) ", fixed" else ""}" } ?: "not known").append('\n')
             append("Siren: ").append(when (f.untouched) { true -> "untouched"; false -> "changed"; null -> "not known" }).append('\n')
             val l = f.lossless
@@ -215,8 +215,8 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
         /** 유선 무손실 has this song. */
         val acting = wl.on && wl.acting && ours && f.engine == SignalFacts.Engine.CORE
         val failed = wl.failed?.takeIf { wl.on && wl.why == WiredLossless.Why.FAILED && ours }
-        // (Spotify's volume bar is moved by the user on purpose: it counts in that mode too)
-        val set = if (acting) SignalFacts.Settings(spotify = f.set.spotify) else f.set
+        // (Spotify's volume bar is moved by the user on purpose, and so is its evening out switched on: they count in that mode too)
+        val set = if (acting) SignalFacts.Settings(spotify = f.set.spotify, evened = f.set.evened) else f.set
         /** What Siren hands on: what it opened, or would open for the song. */
         val handedHz = if (f.trackHz > 0) f.trackHz else songHz
         /** What Android sends on: measured, or else the general output's, which is the speaker's and the 3.5 mm plug's alone. */
@@ -226,7 +226,7 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
             fun h(mark: Mark, title: Int, note: String) = Step(mark, "", t(title), note)
             return when {
                 failed != null -> h(Mark.FAIL, R.string.sig_wl_failed, t(R.string.sig_wl_failed_note, hz(failed.want.offer.hz)))
-                acting && f.untouched == true && WiredLossless.badge(wl, q) -> h(Mark.PART, R.string.wired_lossless, t(R.string.sig_wl_note, hz(songHz)))
+                acting && f.untouched == true && !set.evened && WiredLossless.badge(wl, q) -> h(Mark.PART, R.string.wired_lossless, t(R.string.sig_wl_note, hz(songHz)))
                 else -> plainly().let { s -> whyNot()?.let { s.copy(note = s.note + "\n" + it) } ?: s }
             }
         }
@@ -278,6 +278,7 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
             if (handedHz != songHz && songHz > 0) t(R.string.sig_siren_rate, hz(handedHz)) else null,
             if (abs(set.gain - 1f) > 0.001f) t(R.string.sig_siren_gain, String.format(Locale.US, "%+.1f", 20 * log10(set.gain.coerceAtLeast(0.0001f)))) else null,
             if (set.balance != 0) t(R.string.sig_siren_balance, (if (set.balance < 0) "L " else "R ") + abs(set.balance)) else null,
+            if (set.evened) t(R.string.sig_siren_evened) else null,
             if (set.spotify < 0.999f) t(R.string.sig_siren_spotify, String.format(Locale.US, "%.1f", 20 * log10(set.spotify.coerceAtLeast(0.0001f)))) else null)
 
         /** And only where a song starts, stops or gives way to the next. */
@@ -292,7 +293,7 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
             return when {
                 web -> Step(Mark.UNSEEN, tag, t(R.string.sig_siren_past), t(R.string.sig_siren_past_note))
                 f.engine == SignalFacts.Engine.PHONE -> Step(Mark.UNSEEN, tag, t(R.string.sig_siren_phone), t(R.string.sig_siren_phone_note))
-                acting && f.untouched == true -> Step(Mark.OK, tag, t(R.string.sig_wl_through), t(R.string.sig_wl_through_note))
+                acting && f.untouched == true && !set.evened -> Step(Mark.OK, tag, t(R.string.sig_wl_through), t(R.string.sig_wl_through_note))
                 acting && changes().isEmpty() -> Step(Mark.CHANGED, tag, t(R.string.sig_wl_touched), t(R.string.sig_wl_touched_note))
                 changes().isEmpty() -> Step(Mark.OK, tag, t(R.string.sig_siren_none), t(R.string.sig_siren_none_note))
                 else -> Step(Mark.CHANGED, tag, changes().joinToString(" · "), t(if (always().isEmpty()) R.string.sig_siren_ends_note else R.string.sig_siren_on_note))

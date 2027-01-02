@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
@@ -20,6 +21,7 @@ import com.oneuibook.siren.next.browse.Group
 import com.oneuibook.siren.next.browse.GroupRow
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.output.WiredLossless
 import com.oneuibook.siren.next.spotify.soloist.LosslessPlayer
 import com.oneuibook.siren.next.spotify.soloist.SoloistView
 import com.oneuibook.siren.next.spotify.soloist.SpotifyLossless
@@ -28,6 +30,7 @@ import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Job
 import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Step
 
 internal const val TAG_LOSSLESS = "spotify_lossless"
+internal const val TAG_EVEN = "spotify_lossless_even"
 
 /** A [SoloistView.Line] in the user's language. */
 internal fun words(c: Context, l: SoloistView.Line): String =
@@ -78,6 +81,10 @@ private fun Rows(m: BrowseModel, l: SpotifyLossless, p: LosslessPlayer, title: S
         SoloistView.Way.PAIR -> GroupRow(stringResource(R.string.sol_pair_again), BIcon.LINK, onClick = { s.pair(); l.setup = true })
         // (the program's own row, below)
         SoloistView.Way.FETCH, null -> {}
+    }
+    if (s.on && s.hasFile && s.hasKey) {
+        val even = WiredLossless.state.collectAsState().value.evened
+        Box(Modifier.testTag(TAG_EVEN)) { GroupRow(stringResource(R.string.sol_even), BIcon.SLIDERS, stringResource(R.string.sol_even_note)) { OneUiSwitch(even, p::even) } }
     }
     // (what is on its way, or did not come, stands where the button that asked for it stood)
     val asked = s.job == Job.FETCH || s.job == Job.FILE || s.refused?.first == Job.FETCH || s.refused?.first == Job.FILE || s.hasNew

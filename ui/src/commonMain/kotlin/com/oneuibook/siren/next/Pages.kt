@@ -132,7 +132,7 @@ internal fun Pages(
     val raise: () -> Int = remember(ime, dens, foot) { { (ime.getBottom(dens) - (foot * dens.density).toInt()).coerceAtLeast(0) } }
     // (search speed plan R5: a tapped YouTube Music song's mark until the player has it)
     androidx.compose.runtime.LaunchedEffect(s.track?.id, m.opening) { m.opened(s.track?.id?.value) }
-    val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
+    val searching = m.searching
     if (Ground.now == Ground.PICTURE) PagesGroundFollows(m.ground, app.store.state, app.art.ready, remember(under) { { under() >= 1f } })
     BoxWithConstraints(mod) {
         // (beside the library's column, or beside the bar standing at the right: the pages' backgrounds go on under it, what
@@ -159,6 +159,9 @@ internal fun Pages(
         // while there is no song, and with one the row's room stays as the player opens and shuts, that no page moves by it)
         val song = s.track != null || m.opening != null
         val barH = if (stand != null || column != null && !song) foot else if (column != null) PlayBar.room(win) else Dock.chrome(barGeo, h)
+        // (the search page's foot while another page is shown: the bar is never folded there, and one folded over a page of the
+        // results would have the results made ready with less room at their end, and come back to another place)
+        val searchH = if (folds && stand == null && column == null) Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, 0f, room), h) else barH
         // (what the bar covers unfolded and with its music, whatever it shows now: a head that stands beside its songs keeps clear of it)
         val barRoom = remember(stand != null, column != null, win, h, foot, tablet, room) {
             if (stand != null) 0f else if (column != null) PlayBar.room(win) else Dock.chrome(Dock.geometry(room, h, foot, tablet, 1, 1f, 0f, room), h)
@@ -209,12 +212,13 @@ internal fun Pages(
             com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
                 s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) }, s.track?.artUrl)) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
+            val searchPad = if (searchH == barH) pagePad else remember(searchH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { searchH.dp + with(dens) { raise().toDp() } } }
             // (the same ones each time: another width alone does not compose the pages, docs/STUTTER_ROUND5_PLAN.md W4)
             val onWay = remember(under, pictured, column) {
                 (if (column != null) Modifier else Modifier.underPlayer(under)).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { pictured() || under().let { it > 0f && it < 1f } }
             }
             BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).then(onWay).nestedScroll(fold),
-                padding = pagePad, field = fieldPlace, cover = cover, sheets = false, card = card,
+                padding = pagePad, search = searchPad, field = fieldPlace, cover = cover, sheets = false, card = card,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)
                 paused = { still || under() > 0f || !kind.split && barCovered() },

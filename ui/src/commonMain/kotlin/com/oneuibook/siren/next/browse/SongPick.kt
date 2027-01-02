@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -105,29 +106,41 @@ fun PickBox(on: Boolean, already: Boolean) {
         .then(if (on || already) Modifier.background(if (already) look.text2 else look.accent, SquircleShape)
             else Modifier.border(1.6.dp, look.text3, SquircleShape)),
         contentAlignment = Alignment.Center) {
-        if (on || already) Icon(BIcon.CHECK, Color.White, Modifier.size(18.dp), size = 14f)
+        if (on || already) Icon(BIcon.CHECK, if (already) Color.White else look.onAccent, Modifier.size(18.dp), size = 14f)
     }
 }
 
 /**
- * The bar over the search while songs are picked: the bottom bar's frosted glass ([frosted], over [back]), ✕ (stop,
- * back to the playlist), "Add to <name>" with how many are checked, and the accent Add pill (faint until one is).
+ * The bar over a page's foot while its songs are picked: the bottom bar's frosted glass ([frosted], over [back]), ✕, [title]
+ * with [line] under it ([lit]: in the accent), then what is done with them ([end]).
+ */
+@Composable
+internal fun FootBar(back: HazeState?, wash: List<Int>?, modifier: Modifier, tag: String, closeTag: String, close: String, onClose: () -> Unit, title: String, line: String, lit: Boolean,
+                     end: @Composable RowScope.() -> Unit) {
+    val look = LocalLook.current
+    Row(modifier.fillMaxWidth().height(64.dp).testTag(tag).frosted(back, SquircleShape, look.dark, wash = wash)
+        .padding(start = 6.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).testTag(closeTag).pressable(Press.ICON, onClose, close),
+            contentAlignment = Alignment.Center) { Icon(BIcon.CLOSE, look.text2, Modifier.size(22.dp), size = 16f) }
+        Column(Modifier.weight(1f).padding(start = 4.dp, end = 10.dp)) {
+            BasicText(title, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(line, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 12.5.sp, color = if (lit) look.accent else look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        end()
+    }
+}
+
+/**
+ * The bar over the search while songs are picked ([FootBar]): ✕ (stop, back to the playlist), "Add to <name>" with how
+ * many are checked, and the accent Add pill (faint until one is).
  */
 @Composable
 fun PickBar(pick: SongPick, back: HazeState?, wash: List<Int>?, modifier: Modifier, onAdd: () -> Unit, onCancel: () -> Unit) {
     val look = LocalLook.current
     val ctx = LocalContext.current
     val n = pick.count
-    Row(modifier.fillMaxWidth().height(64.dp).testTag(SongPick.TAG_BAR).frosted(back, SquircleShape, look.dark, wash = wash)
-        .padding(start = 6.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).testTag(SongPick.TAG_CANCEL).pressable(Press.ICON, onCancel, ctx.getString(R.string.cancel)),
-            contentAlignment = Alignment.Center) { Icon(BIcon.CLOSE, look.text2, Modifier.size(22.dp), size = 16f) }
-        Column(Modifier.weight(1f).padding(start = 4.dp, end = 10.dp)) {
-            BasicText(ctx.getString(R.string.upl_pick_title, pick.name), style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.text),
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(if (n == 0) ctx.getString(R.string.upl_pick_hint) else ctx.getString(R.string.upl_pick_count, n), Modifier.padding(top = 2.dp),
-                style = TextStyle(fontSize = 12.5.sp, color = if (n == 0) look.text2 else look.accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    FootBar(back, wash, modifier, SongPick.TAG_BAR, SongPick.TAG_CANCEL, ctx.getString(R.string.cancel), onCancel, ctx.getString(R.string.upl_pick_title, pick.name),
+        if (n == 0) ctx.getString(R.string.upl_pick_hint) else ctx.getString(R.string.upl_pick_count, n), n > 0) {
         Row(Modifier.height(42.dp).testTag(SongPick.TAG_ADD).alpha(if (n == 0) 0.45f else 1f)
             .pressable(Press.BUTTON, { if (pick.count > 0) onAdd() }).background(look.accent, SquircleShape).padding(horizontal = 18.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

@@ -559,7 +559,19 @@ object SpotifyWebDevice : InAppDevice {
     fun activate() {
         if (activated || web == null) return
         activated = true
+        unlock()
+    }
+
+    private fun unlock() {
+        com.oneuibook.siren.next.playback.EventLogs.buds.add("sound unlock asked of the Spotify page")
         js("window.sirenPlayer && window.sirenPlayer.activateElement()")
+    }
+
+    /** Settings > 디버그 > 버즈 진단: the unlock of [activate] once more, on the page that is there. False: none is ready. */
+    internal fun unlockAgain(): Boolean {
+        if (web == null || !ready) return false
+        unlock()
+        return true
     }
 
     /**

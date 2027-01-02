@@ -14,6 +14,13 @@ object MediaClips : ClipPlayers {
     override fun make(): ClipPlayer = MediaClipPlayer()
     /** The one thread the platform's players are asked on, whichever clip they are of; it waits when there is nothing to do. */
     internal val lane by lazy { Handler(HandlerThread("siren-clips").apply { start() }.looper) }
+    /** [source] starts: one line for a clip, however often it is begun again. On [lane]. */
+    internal fun started(source: String, plays: Boolean) {
+        if (source == told) return
+        told = source
+        EventLogs.buds.add("clip started, muted" + if (plays) "" else ", for its first picture")
+    }
+    private var told: String? = null
     override fun after(then: () -> Unit) { lane.post(then) }
     override fun frames(file: File, everyMs: Long, w: Int, h: Int): List<IntArray>? = runCatching {
         val r = android.media.MediaMetadataRetriever()
@@ -154,6 +161,7 @@ private class MediaClipPlayer : ClipPlayer {
                     tell { durationMs = long }
                     // (started even when paused, so its first picture comes; it stops on that picture)
                     p.start()
+                    MediaClips.started(source, wantPlay)
                 }
                 // (b65 G4: an error was swallowed and the clip stayed off for the rest of the song; it is opened again,
                 // twice at most, and counted for the self-test)

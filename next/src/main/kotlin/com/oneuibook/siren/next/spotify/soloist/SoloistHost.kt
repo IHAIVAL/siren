@@ -50,6 +50,9 @@ interface SoloistHost {
 
     // ---- running it
 
+    /** Whether the next [play] has Spotify even out how loud its songs are ([SoloistText.leveling]); false: as they come. */
+    var leveled: Boolean
+
     /** The player, named [connectName] on Spotify Connect; the one before has ended. Throws [IOException] when the system does not start it. */
     fun play(): Player
 

@@ -91,6 +91,50 @@ class RenderWatchTest {
         assertEquals("    RenderThread: RenderThread not readable\n", RenderWatch.lines(none))
     }
 
+    /** docs/PROGRESS.md "그래픽 확인", E3: what one way could not read is in no average of the others. */
+    @Test fun aReadThatFailedIsInNoAverage() {
+        RenderWatch.tasks = dir
+        RenderWatch.start()
+        val s = RenderWatch.Sum(); var n = 0
+        fun way(during: () -> Unit) { RenderWatch.began(s, close = true); Thread.sleep(40); during(); RenderWatch.ends(s, System.nanoTime()); n++; wait("way $n is over") { synchronized(s) { s.ways == n } } }
+        thread(77, "RenderThread", "100000000 0 9", stat("RenderThread", 10, 20, 500, 0))
+        way { thread(77, "RenderThread", "110000000 0 9", stat("RenderThread", 11, 20, 900, 0)) }
+        val span = synchronized(s) { s.closeNs }
+        // (its `stat` is gone: what it ran is told, its faults and its halves are not)
+        File(dir, "77/stat").delete()
+        way { thread(77, "RenderThread", "120000000 0 9") }
+        synchronized(s) {
+            assertEquals(listOf<Any>(2, 1, 0, 20_000_000L, 400L, span), listOf<Any>(s.ways, s.closeWays, s.unread, s.ranNs, s.minor, s.closeNs))
+            assertTrue(s.spanNs > span)
+        }
+        assertTrue(RenderWatch.shares(s), "; faults a way 400" in RenderWatch.shares(s) && RenderWatch.shares(s).endsWith("; not readable: syscall, stat"))
+        // (nothing of it can be read: it is counted, and in no sum)
+        File(dir, "77/schedstat").delete()
+        val whole = synchronized(s) { s.spanNs }
+        way { }
+        synchronized(s) { assertEquals(listOf<Any>(3, 1, 20_000_000L, whole), listOf<Any>(s.ways, s.unread, s.ranNs, s.spanNs)) }
+        assertTrue(RenderWatch.shares(s), "; faults a way 400" in RenderWatch.shares(s) && RenderWatch.shares(s).endsWith("schedstat (1 of 3 ways left out)"))
+        assertTrue("together as apart", RenderWatch.shares(RenderWatch.joined(listOf(s, RenderWatch.Sum()))) == RenderWatch.shares(s))
+        val none = RenderWatch.Sum().apply { ways = 2; spanNs = 100L; ranNs = 50L; dark += "stat" }
+        assertEquals("no faults where none were read", "ran 50 %, waited for a core 0, slept 50; not readable: stat", RenderWatch.shares(none))
+    }
+
+    @Test fun whatAThreadRanIsItsOwnSinceTheWayBegan() {
+        fun one(ran: Long?, made: Long = 5, name: String = "worker") = RenderWatch.One(name, made, ran)
+        assertEquals("as ever", 30L, RenderWatch.ranSince(one(100), one(130)))
+        assertEquals("made since", 40L, RenderWatch.ranSince(null, one(40)))
+        assertEquals("there before, its count not read: not all it ever ran", 0L, RenderWatch.ranSince(one(null), one(9_000)))
+        assertEquals("not read at the end", 0L, RenderWatch.ranSince(one(100), one(null)))
+        assertEquals("another with its number, which ran longer than it", 400L, RenderWatch.ranSince(one(100), one(400, made = 90)))
+        assertEquals("another name", 400L, RenderWatch.ranSince(one(100), one(400, name = "other")))
+        assertEquals("when they were made is not told, but it ran less", 40L, RenderWatch.ranSince(one(100, made = -1), one(40, made = -1)))
+        // (the name and the 22nd number of proc(5)'s line; without one, the name's own file)
+        thread(12, "x", "70 0 1", stat("a) R 9 (b", 1, 2, 3, 4)); thread(13, "main", "80 0 1")
+        RenderWatch.tasks = dir
+        RenderWatch.one("12")!!.let { assertEquals(listOf("a) R 9 (b", 1234L, 70L), listOf<Any?>(it.name, it.made, it.ran)) }
+        RenderWatch.one("13")!!.let { assertEquals(listOf("main", -1L, 80L), listOf<Any?>(it.name, it.made, it.ran)) }
+    }
+
     /** The threads of [tasks] watched for as long as [during] takes, once it is looked at. */
     private fun watched(tasks: File, during: () -> Unit): RenderWatch.Sum {
         RenderWatch.clearForTest(); RenderWatch.tasks = tasks; RenderWatch.start()

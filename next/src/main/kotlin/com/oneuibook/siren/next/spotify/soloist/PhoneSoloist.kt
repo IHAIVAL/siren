@@ -46,6 +46,7 @@ class PhoneSoloist(
     @Volatile private var volume = -1
     /** Its sound came in a format that Siren does not take. */
     @Volatile private var strange = false
+    @Volatile override var leveled = false
 
     override fun begin() {
         runtime.endLeftOver()
@@ -136,7 +137,7 @@ class PhoneSoloist(
         voice.setVolume(factor(volume))
         val p = try {
             begin(LinuxRuntime.Program.SOLOIST, at(listOf("-C", runtime.cache.path, "-z", CACHE_MB, "-w", "127.0.0.1:0", "-i", "${if (volume < 0) 100 else volume}",
-                "--volume-passthrough", "--volume-normalization", "off", "-v")))
+                "--volume-passthrough") + SoloistText.leveling(leveled) + "-v"))
         } catch (e: IOException) { voice.release(); throw e }
         return Player(p, voice).also { player = it; told.of(it) }
     }

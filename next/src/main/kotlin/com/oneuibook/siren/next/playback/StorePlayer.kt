@@ -102,6 +102,11 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
         val s = shown()
         val t = s.track
         val coming = waiting()
+        BudsSigns.session(when {
+            coming != null -> "starting, here"
+            t == null -> "without a song"
+            else -> (if (s.playback.playing) "playing" else "paused") + if (s.output.remote) ", remote" else ", here"
+        })
         val rest = if (coming == null && t != null) ahead(s, t.id.value) else emptyList()
         val commands = Player.Commands.Builder().addAll(
             Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS,
