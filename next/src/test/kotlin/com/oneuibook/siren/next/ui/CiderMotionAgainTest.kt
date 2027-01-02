@@ -29,7 +29,7 @@ class CiderMotionAgainTest : TabletRig() {
         becomes(null, w0 to h0); boot(w0, h0); device(name, maxOf(w0, h0), minOf(w0, h0)); Ground.set(m.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; m.select(Tab.HOME); settle(900)
     }
-    private fun standing() = listOf(motion.open, motion.expand, motion.lyrics, motion.sheet, motion.pane2, motion.asideInfoUp)
+    private fun standing() = listOf(motion.open, motion.expand, motion.lyrics, motion.sheet, motion.pane2, motion.asideLayerUp, motion.asideInfoUp)
     private fun whole1() { frame(); root(act.window.decorView)?.measureAndLayoutForTest() }
 
     /** Made anew, all stands as it did from the first frame on, and goes nowhere after it. */
