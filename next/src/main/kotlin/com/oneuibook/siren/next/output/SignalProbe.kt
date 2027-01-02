@@ -47,7 +47,8 @@ class SignalProbe(private val app: SirenApp) {
         return SignalFacts(song, if (song == SignalFacts.Song.AWAY) Outputs.nameOf(s.output, app.link.peers.value, app.link.friends.value) else "", if (own || piped) Quality.of(s) else null,
             // (Siren's crossfade is not for these: one song after the other comes through the same pipe)
             set = SignalFacts.Settings(if (piped) 0 else LocalSound.crossfadeMs(prefs) / 1000, if (own && t != null) gain(t.id.value) else 1f,
-                LocalSound.balance(prefs), LocalSound.pauseFadeMs(prefs) > 0, if (piped) PipeVoice.now?.volume ?: 1f else 1f),
+                LocalSound.balance(prefs), LocalSound.pauseFadeMs(prefs) > 0, if (piped) PipeVoice.now?.volume ?: 1f else 1f,
+                evened = piped && WiredLossless.state.value.evened),
             tablet = DeviceForm.of(app) == DeviceForm.Form.TABLET)
     }
 

@@ -340,6 +340,8 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     private val pourArt = RectF()
     private val pouredAt = FloatArray(5)
     private var pouredPage: Poured.Page? = null
+    /** The covers a page is being made of for this stage, one of each at a time (main thread). */
+    private val pouredAsked = HashSet<Bitmap>(2)
     private val pouredPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val betweenPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val betweenM = Matrix()
@@ -356,13 +358,21 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         // and the same picture was blurred again on the main thread every frame, RenderThread sample 2.0.2)
         Poured.place(rect, pourArt, pouredAt)
         var page = pouredPage?.takeIf { it.shows(src, pouredAt) } ?: if (still) Poured.make(src, pouredAt, keep = false) else Poured.find(src, pouredAt)
+        val a = (k * POURED_A).coerceIn(0f, 1f)
         if (page == null) {
-            if (pourMoves && pouredBetween(c, src, (k * POURED_A).coerceIn(0f, 1f))) return
+            // (none is blurred in a drawing: until the page comes, those of the cover's other places lie at this one)
+            val near = !(inline && !pourMoves) && pouredBetween(c, src, a)
+            if (near && pourMoves) return
+            if (!inline) {
+                (if (near) pouredLate else pouredBare).incrementAndGet()
+                if (pouredAsked.add(src)) Poured.ask(src, pouredAt) { made -> main.post { pouredAsked.remove(src); if (made != null) changed() } }
+                return
+            }
             page = Poured.make(src, pouredAt)
             pouredHere.incrementAndGet()
         }
         pouredPage = page
-        pouredPaint.alpha = (255f * (k * POURED_A).coerceIn(0f, 1f)).roundToInt()
+        pouredPaint.alpha = (255f * a).roundToInt()
         c.drawBitmap(page.bmp, null, rect, pouredPaint)
     }
 
@@ -568,6 +578,9 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
             backDrawn = now
             if (!there) backMissing = now else if (backThere <= backMissing) backThere = now
         }
+        /** Drawings that stood in a place without its page: with the cover's pages of other places laid there, and with none at all. */
+        @JvmField val pouredLate = java.util.concurrent.atomic.AtomicInteger()
+        @JvmField val pouredBare = java.util.concurrent.atomic.AtomicInteger()
         private const val BLACK = 0xFF000000.toInt()
         /** Old BED_DARK: the darkening over the blurred cover the album side lies on. */
         private const val BED_DARK = 0xB8141416.toInt()

@@ -45,6 +45,7 @@
     <string name="sig_siren_gain">音量の平準化 %1$sdB</string>
     <string name="sig_siren_balance">バランス %1$s%%</string>
     <string name="sig_siren_spotify">Spotifyで決めた音量 %1$sdB</string>
+    <string name="sig_siren_evened">Spotifyの音量均一化</string>
     <string name="sig_siren_crossfade">クロスフェード %1$d秒</string>
     <string name="sig_siren_fade">一時停止のフェード</string>
     <string name="sig_siren_past">Spotifyのプレーヤーが再生</string>

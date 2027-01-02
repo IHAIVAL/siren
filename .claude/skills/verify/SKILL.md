@@ -51,7 +51,8 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 3. `next.yml`을 그 브랜치에서 수동 실행합니다(`main`에 올리면 저절로 돎). 폰과 워치 APK가 같은 실행에서 나옵니다. APK(`apk`)와 테스트(`tests`)는 나란히 도는 두 작업이라 APK가 먼저 올라옵니다. **같은 코드에서 테스트가 통과한 뒤에만** 넘깁니다(12-25).
 4. 끝나면 알림에서 봅니다.
    - `next unit tests: N run, 0 failed`
-   - `next behaviour checks: N passed`. **이 줄은 페이지 테스트의 실패를 세지 않으므로** 작업 로그에서 `FAILED`도 찾습니다.
+   - `next behaviour checks: N passed`. **이 줄은 페이지 테스트의 실패를 세지 않습니다.** 그 실패는 까닭과 함께 오류 줄로 따로 나옵니다(2027-01-02부터).
+   - 라이브러리 서버가 429로 거절하면 작업이 2~10분씩 쉬며 다섯 번까지 스스로 다시 합니다(2027-01-02부터).
    - `test build signer SHA-256` 이 `next-release.yml`의 `RELEASE_CERT_SHA256`과 같은지. 다르면 폰이 업데이트를 거절합니다(12-20).
    - 실행 번호(versionCode)가 지난 빌드보다 큰지. 작으면 설치되지 않습니다.
 5. 앱 업데이트에 영향이 있는 빌드는 `update-check`: `.github/update-check/OLD`에 **마지막으로 넘긴 빌드의 커밋**을 적고 실행합니다. 예전 빌드에서 업데이트해 저장한 것이 남는지, 소스마다 한 곡씩 소리가 나는지 에뮬레이터로 봅니다. 화면 그림을 모으는 단계가 아닙니다.

@@ -115,6 +115,8 @@ fun BottomBar(
     stand: com.oneuibook.siren.next.layout.Insets? = null,
     /** How far the keyboard is up over the foot, px: the standing bar's search field stands over it (a lying bar is moved whole). */
     raise: () -> Int = { 0 },
+    /** How wide the pages are with the player beside them, dp; null: it never stands there. */
+    besideW: Float? = null,
 ) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
     val s by app.store.state.collectWhileSeen(seen)
@@ -136,7 +138,7 @@ fun BottomBar(
     // the player stands beside the pages and fades in when it folds away, and the tabs jumped to the middle and back)
     val songPlace by animateFloatAsState(if (hasSong) 1f else 0f, tween(280), label = "tabsPlace")
     val slots = if (searchLeft) listOf("search") + places else places + "search"
-    val g = Dock.geometry(widthDp, heightDp, bottomInset, tablet, slots.size, miniShow, collapse, windowW, songPlace, stand)
+    val g = Dock.geometry(widthDp, heightDp, bottomInset, tablet, slots.size, miniShow, collapse, windowW, songPlace, stand, besideW)
     // (where the search field is: the pill turns into it; beside the standing bar, whose tabs stay, it has a pill of its own)
     val fieldAt = g.stand?.field ?: g.pill
     val selected = slots.indexOfFirst { k -> (if (k == "search") Tab.SEARCH else NavTabs.tabOf(k)) == m.tab }
@@ -148,7 +150,8 @@ fun BottomBar(
     // pill turns into the search field over 280 ms, the tabs fading out, a search glyph at its left and ✕ at its right
     // end; the field takes the keyboard. ✕ goes back to the tab search was opened from; 12-23, search field plan: with
     // something typed it only takes that away, and the field and its keyboard stay)
-    val searchOn = m.tab == Tab.SEARCH
+    // (on the page it is for alone: over one opened from the results the tabs are back)
+    val searchOn = m.searching
     // (3.8.1, user's phone 12-22, 38 of 120 frames dropped as the keyboard rose: read as the bar is drawn, never as it is
     // composed; the morph runs while the keyboard comes up and made the whole bar again on each of its frames)
     val searchNow = animateFloatAsState(if (searchOn) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")

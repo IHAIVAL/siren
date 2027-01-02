@@ -3,8 +3,8 @@ package com.oneuibook.siren.next.playback
 import android.os.SystemClock
 import java.util.concurrent.ConcurrentLinkedDeque
 
-/** The last [size] events of one kind, each with how long ago it was, for the self-test report. */
-class RingLog(private val size: Int = 10, private val clock: () -> Long = SystemClock::elapsedRealtime) {
+/** The last [size] events of one kind, each with how long ago it was ([fine]: to a tenth of a second), for the self-test report. */
+class RingLog(private val size: Int = 10, private val fine: Boolean = false, private val clock: () -> Long = SystemClock::elapsedRealtime) {
     private val q = ConcurrentLinkedDeque<Pair<Long, String>>()
 
     fun add(s: String) {
@@ -12,7 +12,7 @@ class RingLog(private val size: Int = 10, private val clock: () -> Long = System
         while (q.size > size) q.pollFirst()
     }
 
-    fun lines(now: Long = clock()): List<String> = q.map { (at, s) -> "-${(now - at) / 1000}s $s" }
+    fun lines(now: Long = clock()): List<String> = q.map { (at, s) -> "-" + (now - at) / 1000 + (if (fine) "." + (now - at) % 1000 / 100 else "") + "s " + s }
 }
 
 /**
@@ -33,6 +33,12 @@ object EventLogs {
 
     /** b83 item 12: output picks on this phone and what came of them, by kind only (never a Bluetooth device's name). */
     val output = RingLog()
+
+    /**
+     * The user's Buds going over to a device that does not sound (01-02, "갤럭시 버즈 루프"): a Bluetooth output that came or
+     * went (its kind, never its name), and what Siren did here that Android may read as playing (the phone's BudsSigns).
+     */
+    val buds = RingLog(30, fine = true)
 
     /** 통합 모드: the last songs looked for on another source, and what came of it (song names; nothing of the account). */
     val elsewhere = RingLog()

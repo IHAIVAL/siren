@@ -246,7 +246,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     override fun parcelsSeen() = core.parcelsSeen()
 
     /** What the device whose song [s] is, is called. */
-    fun lenderName(s: LocalSong): String? = s.lender?.let { id -> peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) }
+    fun lenderName(s: LocalSong): String? = s.lender?.let { id ->
+        peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) ?: known.all.value.firstOrNull { it.id == id }?.name
+    }
 
     /** [s] can't be had: its device is not in reach. True: said; false: it is no other device's song. */
     fun sayAway(s: LocalSong): Boolean {
@@ -323,6 +325,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun say(n: LinkNote) = say(when (n) {
             is LinkNote.HandFailed -> app.getString(R.string.link_hand_failed, n.name)
             LinkNote.NothingPlayable -> app.getString(R.string.link_nothing_playable)
+            is LinkNote.Missing -> app.getString(R.string.link_songs_missing, n.songs.toInt())
             is LinkNote.Lost -> app.getString(R.string.link_lost, n.name)
             is LinkNote.Parcel -> wordsOf(app, n.parcel)
         })
@@ -336,7 +339,11 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             val spoke = peerFlow.value != n.peers
             peerFlow.value = n.peers
             if (spoke) host.spotify.ownerSpoke()
-            if (before != after) app.net.lendersChanged((after - before).isNotEmpty())
+            if (before != after) {
+                app.net.lendersChanged((after - before).isNotEmpty())
+                // (the song made ready to follow was the next that could be had before)
+                main.post { app.local.queueChanged() }
+            }
             runningFlow.value = n.running
             pairingFlow.value = n.pairing
             handover.told(n.passing, n.taking)

@@ -101,6 +101,8 @@ android {
     sourceSets.getByName("debug").manifest.srcFile("src/testapp/AndroidManifest.xml")
     // (and its gray launcher icon, user 12-23)
     sourceSets.getByName("debug").res.srcDir("src/testapp/res")
+    // (and the small clip of 버즈 진단)
+    sourceSets.getByName("debug").assets.srcDir("src/testapp/assets")
 
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {
@@ -143,6 +145,7 @@ android {
     }
     sourceSets.getByName("fast").manifest.srcFile("src/testapp/AndroidManifest.xml")
     sourceSets.getByName("fast").res.srcDir("src/testapp/res")
+    sourceSets.getByName("fast").assets.srcDir("src/testapp/assets")
     for (type in withGraphicsProbe) sourceSets.getByName(type).kotlin.srcDir("src/testapp/kotlin")
 
     compileOptions {
@@ -282,12 +285,18 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/FrameStatsWindowTest (the whole app in a window folded, turned and resized, and what the frame record says of it).
 val windowWays = "*.FrameStatsWindowTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(windowWays) } }
+// And ui/AlbumSideMenuTest (the player's ⋮ and the album side's own, the whole app by touch: a JVM each)
+val albumMenu = "*.AlbumSideMenu*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(albumMenu) } }
 // And ui/LosslessSetupTest (Spotify 무손실's setup sheet over the whole app, following what its player does on other threads).
 val losslessSetup = "*.LosslessSetupTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(losslessSetup) } }
-// And ui/ColumnShellTest, ui/PlayBarShellTest, ui/SidePaneShellTest and ui/SongColsShellTest (a tablet on its side: the library column, the row that plays, what it opens beside the pages and the songs' columns, in the whole app).
-val tabletColumn = listOf("*.ColumnShellTest", "*.PlayBarShellTest", "*.SidePaneShellTest", "*.SongColsShellTest")
+// And ui/ColumnShellTest, ui/PlayBarShellTest, ui/SidePaneShellTest, ui/SongColsShellTest and ui/SearchLeavesTest (a tablet on its side: the library column, the row that plays, what it opens beside the pages and the songs' columns, in the whole app).
+val tabletColumn = listOf("*.ColumnShellTest", "*.PlayBarShellTest", "*.SidePaneShellTest", "*.SongColsShellTest", "*.SearchLeavesTest")
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { tabletColumn.forEach { excludeTestsMatching(it) } } }
+// And browse/SongEdit*Test (a playlist's songs drawn by their handles, watched frame by frame).
+val songEdit = "*.SongEdit*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(songEdit) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -321,8 +330,10 @@ afterEvaluate {
         filter { includeTestsMatching(systemSide) }
         filter { includeTestsMatching(deviceMenu) }
         filter { includeTestsMatching(windowWays) }
+        filter { includeTestsMatching(albumMenu) }
         filter { includeTestsMatching(losslessSetup) }
         filter { tabletColumn.forEach { includeTestsMatching(it) } }
+        filter { includeTestsMatching(songEdit) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

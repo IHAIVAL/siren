@@ -154,6 +154,8 @@ object SelfTest {
 
     private fun runAll(a: Activity, app: SirenApp) {
         val now = app.store.value.track
+        // (first: what the run itself plays would push the day's own lines out)
+        buds()
         phase = "device"; notifyUi()
         device(a, app)
         widgets(a)
@@ -638,6 +640,12 @@ object SelfTest {
         val probe = com.oneuibook.siren.next.output.SignalProbe(app)
         onMain { probe.song() }?.let { song -> sb.append("\nsignal path:\n").append(com.oneuibook.siren.next.output.SignalPath.report(probe.read(song)).prependIndent("  ")) }
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
+    }
+
+    /** What came before the run on the way of the user's Buds between devices ([com.oneuibook.siren.next.playback.BudsSigns]). */
+    private fun buds() {
+        val lines = EventLogs.buds.lines()
+        add("playback", "buds").done("INFO", lines.size.toString() + " events", lines.ifEmpty { listOf("none since the app started") }.joinToString("\n") { "buds: $it" })
     }
 
     /**

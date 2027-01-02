@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.oneuibook.siren.next.look.Glass
 import com.oneuibook.siren.next.ui.Frames
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,4 +60,19 @@ class CardsGroundTest {
     @Test fun light() = same(false, AlbumWash.three(cover, false), 14)
     @Test fun dark() = same(true, AlbumWash.three(cover, true), 6)
     @Test fun withNoWash() = same(false, List(3) { Color.Transparent }, 2)
+
+    /** User 2027-01-02 "걍 저 선이 색이 바뀌는게 정신없다니까": the split's gap is of the theme, whatever plays. */
+    @Test fun theGapKeepsItsColour() {
+        for (dark in listOf(false, true)) {
+            val ground = CardsGround()
+            var song by androidx.compose.runtime.mutableStateOf(cover)
+            val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+            act.setContent { ground.glow = song; ground.Tell(Wash { AlbumWash.three(song, dark) }, Look(dark), null) }
+            Frames.run(100); val first = ground.plain
+            song = cover.reversed(); Frames.run(100)
+            org.junit.Assert.assertEquals(first, ground.plain)
+            org.junit.Assert.assertEquals(if (dark) CardsGround.PLAIN_DARK else CardsGround.PLAIN_LIGHT, first)
+            act.finish()
+        }
+    }
 }

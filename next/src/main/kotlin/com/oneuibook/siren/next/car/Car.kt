@@ -81,6 +81,7 @@ class Car(private val app: SirenApp) : CarDesk.Port {
         was = on
         // (the car takes the phone's sound by itself; an output picked for this phone's own songs would keep them out of it)
         if (on) app.routes.release() else { desk.left(); given.clear(); app.io.execute { CarArt.forget(app) } }
+        app.routes.inCar = on
         app.lockLyrics.follow()
         // (a device this phone only found playing is the phone's to show, not the car's, plan 5.1. The car going may be
         // the service's own end: looked at after it)

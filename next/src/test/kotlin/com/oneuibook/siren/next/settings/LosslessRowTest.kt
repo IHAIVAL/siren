@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
@@ -26,6 +27,7 @@ import com.oneuibook.siren.next.browse.Fixtures
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.output.WiredLossless
 import com.oneuibook.siren.next.spotify.soloist.LosslessHint
 import com.oneuibook.siren.next.spotify.soloist.LosslessPlayer
 import com.oneuibook.siren.next.spotify.soloist.PhoneRig
@@ -66,6 +68,7 @@ class LosslessRowTest : PhoneRig() {
     private val here = object : LosslessPlayer {
         override val soloist get() = this@LosslessRowTest.soloist
         override fun use(on: Boolean) { used += on; soloist.turn(on) }
+        override fun even(on: Boolean) { WiredLossless.evened(on); soloist.even(on) }
         override fun erase() = soloist.erase()
     }
     private val actions = object : com.oneuibook.siren.next.browse.BrowseActions {
@@ -81,7 +84,7 @@ class LosslessRowTest : PhoneRig() {
         app.lossless.player = here
         phone.built = "${LocalDate.now()}"
     }
-    @After fun end() { soloist.close(); app.lossless = SpotifyLossless(prefs) }
+    @After fun end() { WiredLossless.evened(false); soloist.close(); app.lossless = SpotifyLossless(prefs) }
 
     private fun load(on: Boolean) { var there = false; soloist.load(on) { there = true }; window.wait("the look at what is here") { there } }
     private fun playing(tier: String = "lossless", song: String = "a") { step(Step.READY); player.plays(song, tier = tier); window.wait("its quality") { soloist.quality?.lossless == (tier == "lossless") } }
@@ -266,6 +269,28 @@ class LosslessRowTest : PhoneRig() {
         }
     }
 
+    private fun evens(act: ComponentActivity) = nodes(act).filter { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_EVEN }
+        .flatMap { all(it) }.mapNotNull { it.config.getOrNull(SemanticsProperties.ToggleableState) }
+
+    @Test fun theLoudnessHasASwitchOfItsOwnThatIsOffAtFirst() {
+        page { act, _ -> assertEquals("nothing is set up", 0, evens(act).size) }
+        set(); load(true); playing()
+        page("even") { act, t ->
+            assertTrue("$t", "Spotify 무손실 음량 평준화" in t)
+            assertEquals(listOf(ToggleableState.Off), evens(act))
+            val at = nodes(act).filter { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_EVEN }.flatMap { all(it) }.first { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }.boundsInRoot.center
+            for (what in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                act.window.decorView.dispatchTouchEvent(android.view.MotionEvent.obtain(1_000, if (what == android.view.MotionEvent.ACTION_DOWN) 1_000 else 1_050, what, at.x, at.y, 0))
+                ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            }
+            repeat(6) { Thread.sleep(15); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS) }
+            assertEquals(listOf(ToggleableState.On), evens(act))
+        }
+        window.wait("the player begun anew") { phone.evened == listOf(false, true) && soloist.ready }
+        soloist.turn(false); window.pass(50)
+        page { act, _ -> assertEquals("with lossless off there is nothing to even out", 0, evens(act).size) }
+    }
+
     @Test fun itsLastDaysAreToldOnceADay() {
         val today = LocalDate.now()
         val l = app.lossless
@@ -279,6 +304,6 @@ class LosslessRowTest : PhoneRig() {
         assertNull("once a day", l.tellAge(today.plusDays(1)))
         assertEquals("and the next day again", R.string.sol_say_old, l.tellAge(today.plusDays(2))?.id)
         assertFalse("nothing is fetched by itself", "fetch" in phone.did)
-        for (k in listOf(SpotifyLossless.TOLD, SpotifyLossless.CAME, com.oneuibook.siren.next.spotify.soloist.PhoneLossless.PREF, com.oneuibook.siren.next.spotify.soloist.PhoneLossless.PREF_ID)) assertFalse("$k is this phone's own", SettingsBackup.allowed(k, "x"))
+        for (k in listOf(SpotifyLossless.TOLD, SpotifyLossless.CAME, com.oneuibook.siren.next.spotify.soloist.PhoneLossless.PREF, com.oneuibook.siren.next.spotify.soloist.PhoneLossless.PREF_ID, com.oneuibook.siren.next.spotify.soloist.PhoneLossless.PREF_EVEN)) assertFalse("$k is this phone's own", SettingsBackup.allowed(k, "x"))
     }
 }

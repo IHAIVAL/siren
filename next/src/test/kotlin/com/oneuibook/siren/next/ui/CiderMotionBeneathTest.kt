@@ -86,12 +86,12 @@ class CiderMotionBeneathTest : SmallMotionRig() {
         assertEquals(Tab.HOME, m.tab)
         assertTrue("home as before: $home, ${nodes().size}", nodes().size >= home / 2)
 
-        // the search field gives the keys away, and has them again after
-        m.tab = Tab.SEARCH; settle(900)
+        // the search field gives the keys away, and has them again with the next touch only (user 2027-01-02)
+        m.select(Tab.SEARCH); settle(900)
         assertTrue("typed in", focused())
         motion.run(motion.open, 1f); settle(1500)
         assertTrue("not under the player", !focused())
         motion.run(motion.open, 0f); settle(1500)
-        assertTrue("typed in again", focused())
+        assertTrue("not typed in by itself", !focused())
     }
 }
