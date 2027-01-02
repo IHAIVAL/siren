@@ -30,6 +30,7 @@
 - 넣은 것: 폰의 모은 줄기 `b1edb14f3`(커넥트 CN1~CN10, 검색과 홈, 글자 크기와 키보드, 가사, 움직이는 커버, Spotify 플레이리스트 편집과 삭제. 실제 Spotify 계정으로 해 본 적 없음. 그 줄기의 27.0102.2 절에 표), 무손실 음량 평준화의 PC 쪽, 설정 > 재생에 YouTube Music 음량 평준화 스위치.
 - 합칠 때: `ui/`와 `core/`는 폰 줄기대로. PC 것으로 남긴 것은 키보드 테두리의 움직임(`Desk.ring`의 `part`), 안내 글의 높이(`Notice`의 `foot`), 미니 창의 바탕(`GroundBack`의 `bare`), 내 기기 줄의 기기 그림. `Keeps`와 `CoverGround`는 이제 `ui/`의 것을 씀.
 - 26.1229.5는 2026-12-29 23:35 KST에 공개됨(`pc-v26.1229.5`, `6a1dd9f17`). 공개 버전을 쓰는 PC에는 이 테스트용 빌드가 업데이트로 나오지 않음(릴리스만 봄).
+- **zip 크기**: `b4c506ece`는 Windows 테스트와 Defender를 통과했지만 zip이 106.2 MB라 GitHub의 한도(104.9 MB)를 넘어 나오지 않았음. 쓰지 않는 것만 뺌: Bouncy Castle의 버려진 서명 방식 Picnic의 표와 jar의 서명(`loosen`), `jvm.lib`. 뺀 jar와 원래 jar에서 Bouncy Castle의 모든 기능이 똑같이 만들어지는 것을 확인함. 남은 자리는 0.5 MB쯤이라 다음에 커지면 또 걸림.
 - **실기기에서 본 것은 하나도 없음.**
 
 ## 여기서 바꾼 것은 시계가 앞선 기기의 것보다 늘 새것 (통합 요구서 12.2절의 CN9b, 브랜치 `claude/project-thread-pxa1s4`, CN10 위)
