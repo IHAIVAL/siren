@@ -94,17 +94,23 @@ class SheetLookTest {
     }
 
     /**
-     * User 12-23 20:47 KST "앨범만 보여야지", for a clip: one that fills from the top is there already and stays; one that starts
-     * lower goes up with the sheet until its own top is the pane's, whole, its size kept.
+     * User 12-23 20:47 KST "앨범만 보여야지" and 2027-01-02 "위부터 보이니까 어색해서", for a clip: it goes up with the sheet until its
+     * middle is in the room over the title, its size kept; one too low for that until its own top is the pane's.
      */
-    @Test fun aClipsOwnTopComesToTheTop() {
-        val low = com.oneuibook.siren.next.layout.CanvasFit.Placed(LBox(0f, 60f, 391f, 451f), LBox(0f, 40f, 391f, 471f))
-        for (k in listOf(0f, 0.25f, 1f)) low.raised(k).let { r ->
-            assertEquals(60f * (1f - k), r.pic.t, 1e-3f); assertEquals(low.pic.h, r.pic.h, 1e-3f)
+    @Test fun aClipsMiddleComesOverTheSheet() {
+        val mini = LBox(8f, 155f, 383f, 299f)
+        val seen = (mini.t + com.oneuibook.siren.next.layout.PlateauRows.MINI_FACE) / 2f
+        val low = com.oneuibook.siren.next.layout.CanvasFit.Placed(LBox(0f, 60f, 391f, 560f), LBox(0f, 40f, 391f, 580f))
+        for (k in listOf(0f, 0.25f, 1f)) low.raised(k, mini).let { r ->
+            assertEquals(low.pic.cy + (seen - low.pic.cy) * k, r.pic.cy, 1e-3f); assertEquals(low.pic.h, r.pic.h, 1e-3f)
             assertEquals("the file round it", low.pic.t - low.file.t, r.pic.t - r.file.t, 1e-3f)
             assertEquals("its soft edges", listOf(low.soft, low.foot, low.top), listOf(r.soft, r.foot, r.top))
         }
-        for (t in listOf(0f, -80f)) { val full = com.oneuibook.siren.next.layout.CanvasFit.Placed(LBox(0f, t, 391f, 600f), LBox(0f, t, 391f, 600f)); assertEquals(full, full.raised(1f)) }
+        val full = com.oneuibook.siren.next.layout.CanvasFit.Placed(LBox(0f, 0f, 391f, 695f), LBox(0f, 0f, 391f, 695f))
+        assertEquals("one that fills from the top too", seen, full.raised(1f, mini).pic.cy, 1e-3f)
+        assertEquals("and there it stays", full.raised(1f, mini), full.raised(1f, mini).raised(1f, mini))
+        val small = com.oneuibook.siren.next.layout.CanvasFit.Placed(LBox(0f, 60f, 391f, 280f), LBox(0f, 60f, 391f, 280f))
+        assertEquals("nothing but the picture over it", 0f, small.raised(1f, mini).pic.t, 1e-3f)
     }
 
     /** The clip's resting place is worked out as if the sheet were down, however far it is up. */

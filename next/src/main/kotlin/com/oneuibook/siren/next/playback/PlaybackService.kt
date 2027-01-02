@@ -30,7 +30,7 @@ class PlaybackService : MediaLibraryService() {
             }
         })
         val app = application as SirenApp
-        session = MediaLibrarySession.Builder(this, app.sessionPlayer, CarLibrary(app.car))
+        session = MediaLibrarySession.Builder(this, app.sessionPlayer, CarLibrary(app.car) { app.store.value.let { it.track != null && it.output.remote } })
             .setSessionActivity(app.openAppIntent())
             // (12-25, battery: the place in the song is told when it is not where everyone's own clock has it, not every 3 s: SessionPlace)
             .setPeriodicPositionUpdateEnabled(false)

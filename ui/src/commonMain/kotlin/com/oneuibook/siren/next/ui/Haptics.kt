@@ -21,6 +21,8 @@ object Haptics {
         TAB,
         /** The split handle let go and settling into its place (a line, the full window or back). */
         SNAP,
+        /** The edge under the finger caught on a width ([com.oneuibook.siren.next.layout.PaneStops]): light, there can be several in a pull. */
+        STOP,
     }
 
     /** The system's constant for [k] (min SDK 31: CONFIRM and GESTURE_END are there). */
@@ -30,6 +32,7 @@ object Haptics {
         Kind.LIKE -> HapticFeedbackConstants.CONFIRM
         Kind.TAB -> HapticFeedbackConstants.CLOCK_TICK
         Kind.SNAP -> HapticFeedbackConstants.GESTURE_END
+        Kind.STOP -> HapticFeedbackConstants.CLOCK_TICK
     }
 
     /** Tests: every haptic asked for, in order. */

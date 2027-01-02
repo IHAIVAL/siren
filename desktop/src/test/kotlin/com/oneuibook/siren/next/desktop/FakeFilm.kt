@@ -35,6 +35,8 @@ class FakeFilm(private val app: PcApp, private val w: Int = 1280, private val h:
     val said = CopyOnWriteArrayList<Int>()
     /** None of them comes. */
     @Volatile var broken = false
+    /** Those that came end here. */
+    @Volatile var cut = false
 
     /** The song [id] is a video but where it begins with "a". */
     fun song(id: String, title: String = "노래 $id") = Track(TrackId.of(Source.YTM, id), title, "가수", "앨범", 200_000, art(id))
@@ -85,7 +87,7 @@ class FakeFilm(private val app: PcApp, private val w: Int = 1280, private val h:
         init { open.incrementAndGet(); opened.incrementAndGet() }
         override val w get() = this@FakeFilm.w
         override val h get() = this@FakeFilm.h
-        override fun next(): Long = ++n * EVERY
+        override fun next(): Long { if (cut) throw java.io.IOException("made up: HTTP 403"); return ++n * EVERY }
         override fun seek(ms: Long) { n = ms / EVERY - 1 }
         override fun draw(at: Long, pitch: Int, w: Int, h: Int) {
             sizes += w to h

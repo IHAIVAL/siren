@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -84,7 +85,9 @@ internal fun SideNow(app: SirenApp, s: PlayerState, win: WindowSpec, motion: Pla
             // (the next song's comes over the last one's, which stays whole under it; a coarse mirror gives way to the fine one of the same cover without a fade)
             if (art != null) AnimatedContent(art, transitionSpec = { fadeIn(tween(FACE_MS)) togetherWith fadeOut(snap(FACE_MS)) }, contentKey = { it.cover }, label = "sideCover") { Cover(it, w, h) }
             // (over the cover, once a picture of it is there)
-            Crossfade(songClip(app, t), animationSpec = tween(FACE_MS), label = "sideClip") { c -> if (c != null) Moving(app, c, w, h, s.playback.playing) }
+            val clip = songClip(app, t)
+            DisposableEffect(clip) { SidePane.clip = clip?.takeIf { !it.onCover }?.let { it.w.toFloat() / it.picH.coerceAtLeast(1) } ?: Float.NaN; onDispose { SidePane.clip = Float.NaN } }
+            Crossfade(clip, animationSpec = tween(FACE_MS), label = "sideClip") { c -> if (c != null) Moving(app, c, w, h, s.playback.playing) }
         }
         Box(Modifier.fillMaxSize().border(1.dp, pageLine(look.dark), form))
         val info = stringResource(R.string.side_info)

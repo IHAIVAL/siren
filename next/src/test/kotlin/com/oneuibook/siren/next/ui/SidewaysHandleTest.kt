@@ -34,10 +34,10 @@ class SidewaysHandleTest : SidewaysPages() {
 
     private fun both(what: String) {
         // (the panel is as wide as the last finger left it)
-        goes("$what, the panel opens") { motion.openAside(SideTab.NOW) }; settle(900); across("$what, to half", 545f); under("$what, beside half")
+        goes("$what, the panel opens") { motion.openAside(SideTab.NOW) }; settle(900); across("$what, to half", 560f); under("$what, beside half")
         across("$what, one column", 530f); under(what); look(whole); val first = parts()
         across("$what, to two", NARROW); beside(what); look(whole); val home = parts()
-        across("$what, two columns", 400f); beside(what)
+        across("$what, two columns", 415f); beside(what)
         across("$what, to one", 530f); under("$what again"); look(whole); same("$what, one column", first, parts())
         across("$what, and in again", NARROW); beside("$what again"); look(whole); same("$what, two columns", home, parts())
         goes("$what, the panel shuts") { motion.shutAside() }; settle(900)
@@ -52,6 +52,7 @@ class SidewaysHandleTest : SidewaysPages() {
     /** Where the page ends and the panel's place begins, as drawn now. */
     private fun edge(): Float = w - SidePane.now(spec())
 
+    // (each [room] is one between the widths the grip catches on, or the widest, [com.oneuibook.siren.next.layout.PaneStops]: there it stays where it is let go)
     /** A finger takes the grip to where the panel has [room] dp and lets go there, and there it rests. Under the finger no part goes further in a frame than the grip has it go, and then each goes to where it will be a little at a time. */
     private fun across(what: String, room: Float) {
         val from = nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == SidePane.TAG_GRIP }.let(::placed).let { it.cx to it.cy }

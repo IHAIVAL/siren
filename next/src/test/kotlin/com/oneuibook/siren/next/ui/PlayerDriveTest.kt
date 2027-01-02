@@ -120,6 +120,58 @@ class PlayerDriveTest {
         assertEquals("pulled up from below it is opened as before", 1f, m.expand.value, 0f)
     }
 
+    /**
+     * The tablet's whole window as the self test has it: what one task on the main thread asks for starts only after it
+     * ([rest]), and the screen lets go of the second pane once the first is shut (PlayerScreen's `firstOpen`).
+     */
+    private class Whole {
+        private val waiting = ArrayDeque<Runnable>()
+        private val later = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { waiting += block }
+        }
+        val m = PlayerMotion(CoroutineScope(later + Clock()), open = true).also { it.onePane = true; it.panes = true }
+        val d = PlayerDrive(m)
+        private fun run() { while (waiting.isNotEmpty()) waiting.removeFirst().run() }
+        fun rest() {
+            run()
+            if (m.lyrics.targetValue <= 0.5f && m.sheet.targetValue <= 0.5f) m.dropSecond()
+            run()
+        }
+        fun act(f: PlayerDrive.() -> Unit) { d.f(); rest() }
+    }
+
+    /** The tablet's self test, 2027-01-02, "the queue did not come up: open": two asks in one task, which no finger can do. */
+    @Test fun onTheWholeTabletTheQueueIsAskedForOnceTheLyricsHaveClosed() {
+        val one = Whole()
+        one.act { lyrics(true) }
+        assertTrue(one.d.state().lyricsOn)
+        one.act { lyrics(false); info(false); queue(true) }
+        assertFalse("in one task it is the lyrics' second pane, and goes with them", one.d.state().run { lyricsOn || queueOn } || one.m.second != null)
+        val two = Whole()
+        two.act { lyrics(true) }
+        two.act { lyrics(false); info(false) }
+        two.act { queue(true) }
+        assertTrue(two.d.state().run { queueOn && !lyricsOn && settled })
+    }
+
+    /** The self test's own round over the player's real movements there. */
+    @Test fun theRoundFindsEveryPanelOnTheWholeTablet() {
+        val w = Whole()
+        val said = ArrayList<Pair<String, String>>()
+        com.oneuibook.siren.next.selftest.Round(object : com.oneuibook.siren.next.selftest.RoundEnv {
+            override fun drive() = w.d
+            override fun <T> main(f: () -> T): T? = f()
+            override fun sleep(ms: Long) = w.rest()
+            override fun layout(): String? = null
+            override fun shotsLeft() = 0
+            override fun shoot(name: String, seams: Boolean) = null
+            override fun watch(ms: Long, action: () -> Unit): List<com.oneuibook.siren.next.selftest.Frame> { action(); return emptyList() }
+            override fun report(section: String, name: String, status: String, summary: String, detail: String) { said += name to "$status $summary" }
+        }).full(song = true)
+        for (p in listOf("cover", "lyrics", "queue", "song info")) assertTrue("$p: $said", said.single { it.first == "round · player · $p" }.second.startsWith("PASS"))
+        assertFalse(said.toString(), said.any { it.second.startsWith("FAIL") || it.second.startsWith("WARN") })
+    }
+
     /** User 12-23 "뒤로가기하니까 꺼진다": the player that showed a Siren now gone closes by itself, whatever is open in it. */
     @Test fun shutClosesThePlayerFromWhereverItStands() {
         for (onePane in listOf(false, true)) for (full in listOf(false, true)) for (open in listOf<(PlayerDrive) -> Unit>({}, { it.lyrics(true) }, { it.queue(true) }, { it.info(true) })) {

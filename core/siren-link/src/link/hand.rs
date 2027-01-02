@@ -772,8 +772,17 @@ impl Desk {
             Rows::Songs(l) => first(l, s.index),
             Rows::Entries(l) => first(l, s.index),
         };
-        let Some(at) = at else {
-            self.me.shell.say(Note::NothingPlayable);
+        let place = |at: usize| match &found.rows {
+            Rows::Songs(l) => l[at].at,
+            Rows::Entries(l) => l[at].at,
+        };
+        // (a song picked by hand is never another one: a list's first song or a random one is no such pick)
+        let other = tapped && !s.shuffle && s.index > 0 && at.is_some_and(|at| place(at) != s.index);
+        let Some(at) = at.filter(|_| !other) else {
+            // (a remote's pick: it hears that from `came_out`, and says it)
+            if self.came.is_none() || !other {
+                self.me.shell.say(Note::NothingPlayable);
+            }
             self.filling = None;
             self.came_out(false);
             return;
@@ -1282,8 +1291,8 @@ impl Desk {
         self.play_far(s);
     }
 
-    /// A new play while this device is a remote: over there, or here when that device is gone. An older device is not asked
-    /// for an answer: it would say nothing of a song it can't play.
+    /// A new play while this device is a remote: over there, or here when that device is gone, which is said. An older device
+    /// is not asked for an answer: it would say nothing of a song it can't play.
     fn play_far(&mut self, s: Option<Session>) {
         let Some(s) = s else { return };
         let Some(r) = &self.remote else {
@@ -1292,7 +1301,15 @@ impl Desk {
             return;
         };
         if r.lost {
+            let (id, name) = (r.peer.id.clone(), r.peer.name.clone());
+            if let Some(p) = self.peer(&id) {
+                // (in reach again, with a song or without: what is picked plays on the device shown, not here)
+                self.begin_remote(p, None);
+                return self.play_far(Some(s));
+            }
+            // (gone: here, and said)
             self.end_remote(false);
+            self.me.shell.say(Note::CameBack(name));
             self.start_here(s, true, None, None);
         } else {
             let to = r.peer.clone();

@@ -147,6 +147,26 @@ class LinkTest : TwoSirens() {
         assertEquals("노래 2", desk.now)
     }
 
+    /**
+     * As on the phone (user 01-02 "리모콘 띄우고 플리 재생을 누르면 … 랜덤노래"): a list of the library started on a remote went over as
+     * the liked songs from that song, or as the one song alone. The list itself goes, from the song picked, and nothing sounds here.
+     */
+    @Test fun `a list started on a remote is that list on the PC that plays`() {
+        pair()
+        desk.playFiles(1)
+        until("its song is told here") { peer(laptop)?.title == "노래 2" }
+        ui { laptop.link.attach(peer(laptop)!!) }
+        until("the remote of it") { laptop.link.remote.on && laptop.now == "노래 2" }
+        val actions = com.oneuibook.siren.next.desktop.shell.PcActions(laptop, {}, {})
+        val list = laptop.library.songs.sortedBy { it.title }.map { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromTrack(it.track(), it.uri)!! }
+        ui { actions.playSongs(list, 2, "siren:list:x", "목록", false) }
+        until("the song picked plays there, the rest of the list after it") { desk.now == "노래 3" && desk.store.value.upNext.firstOrNull()?.title == "노래 4" }
+        ui { actions.playSongs(list, 0, "siren:list:x", "목록", false) }
+        until("the play button: from its first song") { desk.now == "노래 1" && desk.store.value.upNext.firstOrNull()?.title == "노래 2" }
+        assertTrue(laptop.link.remote.on && desk.sounds)
+        assertFalse(heard(laptop))
+    }
+
     /** As on the phone (user 12-23 "탭이 안꺼짐?"): a remote whose device went away says so, and is its remote again once it is back (the spec of 01-02). */
     @Test fun `a cut connection is made again, the remote is one again by itself, and play goes on here when the other stays away`() {
         pair()

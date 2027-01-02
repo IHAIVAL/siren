@@ -48,6 +48,37 @@ class WidevineHoldTest {
         assertEquals("Widevine: let go", WidevineHold.line())
     }
 
+    @Test fun heldUntilTheLastOwnerLetsGo() {
+        WidevineHold.open = { said += "opened"; stand() }
+        val player = WidevineHold.Owner("player"); val catalog = WidevineHold.Owner("catalog")
+        assertEquals("not held", WidevineHold.now)
+        WidevineHold.take(player); WidevineHold.take(catalog); WidevineHold.take(catalog); settle()
+        assertEquals("opened once for both", listOf("opened"), said)
+        assertEquals("held by player + catalog", WidevineHold.now)
+        assertTrue(WidevineHold.line(), "; held by player + catalog; asked now: " in WidevineHold.line())
+        WidevineHold.letGo(catalog); settle()
+        assertEquals("taken twice it counts once, and the other still holds", listOf("opened"), said)
+        assertEquals("held by player", WidevineHold.now)
+        // (a page that says it twice takes nothing from the other)
+        WidevineHold.letGo(catalog); settle()
+        assertEquals(listOf("opened"), said)
+        WidevineHold.letGo(player); WidevineHold.letGo(player); settle()
+        assertEquals("closed once", listOf("opened", "closed"), said)
+        assertEquals("not held", WidevineHold.now)
+    }
+
+    @Test fun whileItStillOpensTheRecordSaysSo() {
+        val gate = CountDownLatch(1); val opening = CountDownLatch(1)
+        WidevineHold.open = { opening.countDown(); gate.await(20, TimeUnit.SECONDS); stand() }
+        val catalog = WidevineHold.Owner("catalog")
+        WidevineHold.take(catalog)
+        assertTrue(opening.await(10, TimeUnit.SECONDS))
+        assertEquals("still opening for catalog", WidevineHold.now)
+        gate.countDown(); settle()
+        assertEquals("held by catalog", WidevineHold.now)
+        WidevineHold.letGo(catalog); settle()
+    }
+
     @Test fun thePageWaitsForNothing() {
         val gate = CountDownLatch(1)
         WidevineHold.open = { gate.await(20, TimeUnit.SECONDS); said += "opened"; stand() }

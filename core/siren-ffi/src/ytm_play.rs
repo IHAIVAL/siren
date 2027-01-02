@@ -9,7 +9,7 @@ use siren_match::fallback::Want;
 use siren_sources::ytm::is_video_id;
 use siren_sources::ytm::picture::FilmWant;
 use siren_sources::ytm::range::{Fault, Range, Runner, threads};
-use siren_sources::ytm::stream::{self, Audio as YtmAudio, Host, Premium, Probe, Streams};
+use siren_sources::ytm::stream::{self, AccountFilm, Audio as YtmAudio, Host, Premium, Probe, Streams};
 
 use crate::net::SourceNet;
 
@@ -75,11 +75,26 @@ pub struct YtmPremium {
     pub tokenless: bool,
 }
 
+/// What the same player said of a video's picture: where its bytes are and its size, or why none (no address).
+#[derive(uniffi::Record)]
+pub struct YtmAccountFilm {
+    pub at: Option<YtmAudio>,
+    pub width: i32,
+    pub height: i32,
+    pub line: Option<String>,
+    /// As [YtmPremium]'s.
+    pub tokenless: bool,
+}
+
 #[uniffi::export(with_foreign)]
 pub trait YtmHost: Send + Sync {
     /// The video's audio by the app's signed-in player, less the profiles refused for it; `visitor`: the anonymous visitor
     /// id. None: it is not set up. Must not throw.
     fn premium(&self, video: String, refused: Vec<String>, visitor: Option<String>) -> Option<YtmPremium>;
+
+    /// The video's picture by the same player, no higher than `height` px and in VP9 only with `vp9`, less the profiles
+    /// refused for it. None: nobody is signed in, or it is not set up. Must not throw.
+    fn film(&self, video: String, height: i32, vp9: bool, refused: Vec<String>) -> Option<YtmAccountFilm>;
 
     /// Whether the signed-in account's songs have to be asked for with a token: kept for the account by the app. Must not
     /// throw.
@@ -100,6 +115,15 @@ impl Host for App {
             audio: p.audio,
             line: p.line,
             tokenless: p.tokenless,
+        })
+    }
+
+    fn film(&self, video: &str, height: i32, vp9: bool, refused: &[String]) -> Option<AccountFilm> {
+        let said = self.0.film(video.into(), height, vp9, refused.to_vec());
+        said.map(|f| AccountFilm {
+            film: f.at.map(|a| (a, f.width, f.height)),
+            line: f.line,
+            tokenless: f.tokenless,
         })
     }
 
@@ -242,6 +266,11 @@ impl YtmStreams {
         self.streams.probe_picture(&video).into()
     }
 
+    /// The same for the picture the signed-in account's own request gives; `vp9`: the device decodes that too.
+    pub fn probe_account_picture(&self, video: String, vp9: bool) -> YtmProbe {
+        self.streams.probe_account_picture(&video, vp9).into()
+    }
+
     /// The self test's look at a known song on ordinary YouTube (docs/YT_PLAIN_PLAN.md): its official recording searched for,
     /// and whether its sound goes on past the first megabyte. Nothing is played or kept.
     pub fn probe_plain(&self, title: String, artist: String, duration_ms: i64) -> YtmProbe {
@@ -316,6 +345,9 @@ pub struct YtmPicture {
     pub height: i32,
     /// "720p H.264 1280x720 24fps, 746kbps, 20 MB, ANDROID_VR 1.65.10": no address.
     pub line: String,
+    /// What those asked before it answered, as an error of `open` says it; none: it was the first.
+    #[uniffi(default = None)]
+    pub passed: Option<String>,
 }
 
 /// A video's picture (docs/VIDEO_PLAN.md V1), read as [YtmBytes] are: in memory only, and always behind the songs' sound.
@@ -337,12 +369,14 @@ impl YtmFilm {
             .streams
             .film(&self.video, &want, &self.ahead, &self.stop)
             .map_err(failed)?;
+        let passed = Some(range.passed().to_string()).filter(|p| !p.is_empty());
         self.range.set(range).map_err(|_| failed("open already".into()))?;
         Ok(YtmPicture {
             step: p.step(),
             width: p.width,
             height: p.height,
             line: p.describe(),
+            passed,
         })
     }
 
@@ -350,10 +384,16 @@ impl YtmFilm {
         self.range.get().map_or(0, Range::size)
     }
 
-    /// At most `most` bytes from `at` on; none past the end. Waits for them.
+    /// At most `most` bytes from `at` on; none past the end. Waits for them. An error names the client, the place and how much
+    /// had come.
     pub fn read(&self, at: i64, most: u32) -> Result<Vec<u8>, YtmStopped> {
         let range = self.range.get().ok_or(Fault::Closed)?;
-        Ok(range.read(at, most as usize)?)
+        range.read(at, most as usize).map_err(|f| match f {
+            Fault::Closed => f.into(),
+            f => YtmStopped::Failed {
+                why: range.told(at, &f),
+            },
+        })
     }
 
     /// Ends whatever waits or is on its way, from any thread; nothing more is fetched.
