@@ -206,6 +206,7 @@ pub type Broke = Box<dyn Fn(&Audio, i64, &Fault, bool) + Send + Sync>;
 pub struct Range {
     inner: Arc<Inner>,
     size: i64,
+    passed: String,
 }
 
 struct Inner {
@@ -223,6 +224,8 @@ struct Inner {
     turn: Turn,
     /// The range read last.
     here: AtomicI64,
+    /// The bytes that came so far.
+    came: AtomicI64,
     broke: Option<Broke>,
     /// When the address was last asked for again (0: never): a refusal soon after that one fails the song.
     refreshed_at: AtomicI64,
@@ -248,6 +251,7 @@ impl Range {
             keep: KEEP,
             turn: Turn::Any,
             here: AtomicI64::new(0),
+            came: AtomicI64::new(0),
             broke: None,
             refreshed_at: AtomicI64::new(0),
             refreshing: Mutex::default(),
@@ -257,6 +261,7 @@ impl Range {
         Range {
             inner: Arc::new(inner),
             size,
+            passed: String::new(),
         }
     }
 
@@ -312,11 +317,32 @@ impl Range {
             hold(&inner.chunks).push((i, mine.clone()));
             let inner = inner.clone();
             came.then(Box::new(move |b| match b {
-                Ok(b) if b.len() == want => mine.put(Ok(b.clone())),
+                Ok(b) if b.len() == want => {
+                    inner.came.fetch_add(want as i64, Ordering::Relaxed);
+                    mine.put(Ok(b.clone()));
+                }
                 _ => inner.clone().start(i, mine),
             }));
         }
         self
+    }
+
+    /// [why] others were asked before this one and not taken.
+    pub fn after(mut self, why: String) -> Range {
+        self.passed = why;
+        self
+    }
+
+    pub fn passed(&self) -> &str {
+        &self.passed
+    }
+
+    /// Why a read at byte [at] failed: "ANDROID_VR 1.65.10: HTTP 403 at 7168 KB, 7680 of 20571 KB came". No address.
+    pub fn told(&self, at: i64, f: &Fault) -> String {
+        let from = at / self.inner.chunk * self.inner.chunk / 1024;
+        let came = self.inner.came.load(Ordering::Relaxed) / 1024;
+        let client = &self.audio().client;
+        format!("{client}: {f} at {from} KB, {came} of {} KB came", self.size / 1024)
     }
 
     pub fn size(&self) -> i64 {
@@ -440,6 +466,9 @@ impl Inner {
         let ahead = self.ahead.clone();
         ahead(Box::new(move || {
             let came = self.load(i);
+            if let Ok(b) = &came {
+                self.came.fetch_add(b.len() as i64, Ordering::Relaxed);
+            }
             if matches!(came, Err(Fault::Passed)) {
                 hold(&self.chunks).retain(|(k, s)| *k != i || !Arc::ptr_eq(s, &slot));
             }

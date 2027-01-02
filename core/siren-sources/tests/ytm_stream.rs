@@ -955,20 +955,46 @@ fn the_picture_probe_says_how_fast_each_client_gives_the_picture_past_the_first_
     assert_eq!(sizes, ["720p", "480p", "1080p", "720p", "720p"]);
     assert!(
         lines[3].contains("; first range: 65536 bytes in ")
+            && lines[3].contains("; 90 s in: 65536 bytes in ")
             && lines[3].contains("; three quarters in: 65536 bytes in ")
     );
     assert!(lines[5].starts_with("1080p VP9 1920x1080"), "{}", lines[5]);
     let asked = f.fetched();
     let ranges: Vec<(i64, i64)> = asked.iter().map(|(_, from, to)| (*from, *to)).collect();
     let far = 21_065_325 / 4 * 3;
-    assert_eq!(ranges[..5], [(0, 65_535), PAST, (far, far + 65_535), PAST, PAST]);
-    assert_eq!(ranges.len(), 3 * 3 + 2, "the other sizes from the first client alone");
+    let later = 21_065_325 * 90_000 / 225_749 / CHUNK * CHUNK;
+    let looked = [(0, 65_535), PAST, (later, later + 65_535), (far, far + 65_535)];
+    assert_eq!(ranges[..4], looked);
+    assert_eq!(ranges[4..6], [PAST, PAST]);
+    assert_eq!(ranges.len(), 3 * 4 + 2, "the other sizes from the first client alone");
     for said in [&p.summary, &p.detail] {
         assert!(
             !said.contains("googlevideo") && !said.contains("http") && !said.contains(VID),
             "{said}"
         );
     }
+}
+
+/// Where the picture of the signed-in account ends, for the self test: with a token when it stops without one.
+#[test]
+fn the_probe_of_the_accounts_picture_says_how_far_it_comes() {
+    let (f, s) = made(false, |_| film_answer());
+    assert_eq!(s.probe_account_picture(VID, true).status, "SKIP");
+    f.films(|refused| film_by(if refused.is_empty() { NO_TOKEN } else { TOKEN }));
+    let p = s.probe_account_picture(VID, true);
+    assert_eq!(p.status, "PASS", "{}", p.detail);
+    assert_eq!(f.filmed(), [(720, true, vec![])]);
+    f.refuse(|ua, from| (ua == NO_TOKEN && from > PAST.1).then_some(Fault::Refused(403)));
+    let p = s.probe_account_picture(VID, true);
+    assert_eq!((p.status, p.detail.lines().count()), ("PASS", 2), "{}", p.detail);
+    let stopped = p.detail.lines().next().unwrap();
+    assert!(stopped.contains("past 1 MB: 524288 bytes") && stopped.contains("; 90 s in: HTTP 403 after "));
+    f.refuse(|_, from| (from > PAST.1).then_some(Fault::Refused(403)));
+    f.filmed();
+    let p = s.probe_account_picture(VID, true);
+    assert_eq!((p.status, f.filmed().len()), ("WARN", 2));
+    assert!(!p.detail.contains("http") && !p.detail.contains(VID), "{}", p.detail);
+    assert!(f.calls().is_empty(), "no signed-out client");
 }
 
 #[test]
@@ -1329,6 +1355,45 @@ fn an_accounts_picture_gets_its_new_address_from_the_account() {
     assert_eq!(range.read(30 * CHUNK, 100).unwrap().len(), 100);
     assert_eq!(f.filmed(), [(720, true, vec![])]);
     assert!(f.calls().is_empty());
+}
+
+/// Refused in the middle, its new address too: the reading ends and says who, what, where and how much had come; the next
+/// one is another's. The song's sound knows nothing of it.
+#[test]
+fn a_picture_that_ends_in_the_middle_says_why_and_leaves_the_sound_alone() {
+    let (f, s) = made(false, |_| film_answer());
+    f.player(|_| Some(by(TOKEN, 251)));
+    let sound = s.resolve(VID, false, 0).unwrap();
+    f.account();
+    f.films(|_| film_by(TOKEN));
+    let (_, range) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(range.passed(), "");
+    f.refuse(|ua, from| (ua == TOKEN && from >= 20 * CHUNK).then_some(Fault::Refused(403)));
+    f.later(120_000);
+    let e = range.read(20 * CHUNK + 5, 100).unwrap_err();
+    assert_eq!(
+        range.told(20 * CHUNK + 5, &e),
+        "InnerTubeX WEB_REMIX__po (signed in): HTTP 403 at 10240 KB, 1024 of 19335 KB came"
+    );
+    // (the account's player gives it still, and it is refused there)
+    f.refuse(|ua, _| (ua == TOKEN).then_some(Fault::Refused(403)));
+    let (p, range) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(p.at.client, "ANDROID_VR 1.65.10");
+    assert!(
+        range
+            .passed()
+            .starts_with("InnerTubeX WEB_REMIX__po (signed in): HTTP 403 at "),
+        "{}",
+        range.passed()
+    );
+    f.refuse(|_, _| None);
+    assert_eq!(s.known(VID), Some(sound.clone()));
+    assert_eq!(s.resolve(VID, true, 0).unwrap().client, sound.client);
+    assert_eq!(
+        f.account(),
+        (vec![vec![]], vec![]),
+        "no profile is refused for the sound"
+    );
 }
 
 #[test]

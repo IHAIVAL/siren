@@ -81,7 +81,10 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
     private var picture: YtmPicture? = null
     private var most = MOST
     private var tries = 0
-    private val log = StringBuilder()
+    /** What became of it, in order, for [notes]; [broke]: the last picture ended before its time. */
+    private val log = ArrayList<String>()
+    private var broke = false
+    private fun say(what: String) { if (log.size < SAID) log += what else log[SAID - 1] = what }
     private val began = SystemClock.elapsedRealtime()
 
     private fun run() {
@@ -92,7 +95,9 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
                 } catch (e: Exception) {
                     if (dead) break
                     val why = when (e) { is YtmStopped.Failed -> e.why; is YtmStopped -> "stopped"; else -> e.javaClass.simpleName + (e.message?.takeIf { e is java.io.IOException }?.let { " ($it)" } ?: "") }
-                    log.append(", stopped: ").append(why)
+                    val at = runCatching { host.place() }.getOrNull()?.let { " at ${it.ms / 1000} s" }.orEmpty()
+                    say("stopped$at: $why")
+                    broke = true
                     drop()
                     if (++tries > TRIES) { main.post { if (!dead) host.lost() }; break }
                     nap(RETRY_MS * tries)
@@ -101,7 +106,7 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
         } finally {
             drop()
             coming.getAndSet(null)?.stop()
-            notes.add("$log, ${pace.shown} pictures shown, ${pace.skipped} skipped, behind ${pace.behind} times")
+            notes.add(log.joinToString("") { "$it, " } + "${pace.shown} pictures shown" + (if (pace.at >= 0) " (the last at ${pace.at / 1000} s)" else "") + ", ${pace.skipped} skipped, behind ${pace.behind} times")
         }
     }
 
@@ -128,7 +133,7 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
             val before = pace.shown
             val wait = pace.step(now, place, on, pictures ?: return)
             if (before == 0 && pace.shown == 1) {
-                log.append(", first picture after ${now - began} ms at ${pace.at} ms")
+                say("first picture after ${now - began} ms at ${pace.at} ms")
                 main.postDelayed({ if (!dead) firstFrame() }, FIRST_MS)
             }
             if (tries > 0 && now - steady > STEADY_MS) { tries = 0; steady = now }
@@ -145,7 +150,8 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
         synchronized(surfaceLock) { pictures = null }
         old?.release()
         val got = c.picture
-        if (picture == null) log.insert(0, got?.line.orEmpty()) else if (got?.step != picture?.step) log.append(", then ${got?.step}p")
+        if (picture == null || broke) say(got?.line.orEmpty() + (got?.passed?.let { " (before it: $it)" } ?: "")) else if (got?.step != picture?.step) say("then ${got?.step}p")
+        broke = false
         picture = got
         film.set(c.film)
         asked = c.want
@@ -193,7 +199,7 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
         if (pace.behind - fell >= BEHIND && step > LEAST) {
             fell = pace.behind
             most = step - 1
-            log.append(", behind")
+            say("behind")
         }
         val w = want()
         val grown = w.width > had.width * GROWN || w.height > had.height * GROWN
@@ -229,12 +235,14 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
     private fun nap(ms: Long) { try { Thread.sleep(ms) } catch (e: InterruptedException) { Thread.currentThread().interrupt() } }
 
     companion object {
-        /** What the last pictures did, for the self test: sizes and counts, no song, no address. */
+        /** What the last pictures did and why they ended, for the self test: clients, sizes and counts, no song, no address. */
         val notes = RingLog(8) { SystemClock.elapsedRealtime() }
 
         const val MOST = 1080
         const val MOST_METERED = 480
         private const val LEAST = 144
+        /** No more is said of one video than this. */
+        private const val SAID = 16
         private const val TRIES = 2
         private const val RETRY_MS = 1_000L
         private const val STEADY_MS = 30_000L

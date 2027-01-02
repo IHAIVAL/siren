@@ -190,6 +190,9 @@ object YtmStream {
     /** The same for the video's picture (docs/VIDEO_PLAN.md V0); its lines do not name the video. */
     fun probePicture(videoId: String): Probe = core.probePicture(videoId.wire()).let { Probe(it.status, it.summary, it.detail) }
 
+    /** The same for the picture the signed-in account's own request gives; [vp9]: the device decodes that too. */
+    fun probeAccountPicture(videoId: String, vp9: Boolean): Probe = core.probeAccountPicture(videoId.wire(), vp9).let { Probe(it.status, it.summary, it.detail) }
+
     /** Songs the self test looks for on ordinary YouTube (docs/YT_PLAIN_PLAN.md P0), with their official recordings' lengths. */
     val PLAIN_SONGS = listOf(PlainSong("BLOODY STREAM", "Coda", 262_000), PlainSong("唱", "Ado", 193_000), PlainSong("Ditto", "NewJeans", 186_000))
     class PlainSong(val title: String, val artist: String, val durationMs: Long)

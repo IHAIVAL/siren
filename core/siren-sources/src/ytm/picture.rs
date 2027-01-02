@@ -26,6 +26,8 @@ const AHEAD: (i64, i64) = (2, 12);
 /// YouTube gives some clients about the first minute of a stream and refuses the rest (self tests 12-29 to 01-02). Of a song's
 /// sound that is a megabyte ([AUTH_BOUNDARY]), of a 720p picture about seven: a picture is looked at this far in.
 const LIMIT_MS: i64 = 75_000;
+/// Where the self test looks for a picture's end besides.
+const LATER_MS: i64 = 90_000;
 /// The videos whose pictures are remembered.
 const KNOWN: usize = 4;
 
@@ -242,6 +244,16 @@ fn range_at(a: &Audio, at_ms: i64) -> i64 {
     }
 }
 
+/// What came of a picture's bytes for the self test.
+struct Looked {
+    line: String,
+    began: bool,
+    /// How fast those past the first megabyte came; None: they were refused.
+    past: Option<String>,
+    /// Every range asked for came.
+    whole: bool,
+}
+
 /// "524288 bytes in 210 ms (2438 KB/s, 26 times what it needs)".
 fn pace(bytes: usize, took: u128, p: &Picture) -> String {
     let a_second = bytes as u128 * 1000 / took.max(1);
@@ -291,14 +303,14 @@ impl Streams {
 
     /// The signed-in account's picture of [video] as the app's player gives it, and whether a token could still help. An
     /// error: why none; None: nobody is signed in. What is said of it here tells the account's sound nothing.
-    fn account_picture(&self, video: &str, height: i32, vp9: bool) -> Option<Result<(Picture, bool), String>> {
-        let refused: Vec<String> = hold(&self.shown)
-            .refused
-            .keys()
-            .filter(|(v, _)| v == video)
-            .filter_map(|(_, c)| c.strip_prefix(ITX)?.split(" (").next().map(String::from))
-            .collect();
-        let said = self.host.film(video, height, vp9, &refused)?;
+    fn account_picture(
+        &self,
+        video: &str,
+        height: i32,
+        vp9: bool,
+        refused: &[String],
+    ) -> Option<Result<(Picture, bool), String>> {
+        let said = self.host.film(video, height, vp9, refused)?;
         let Some((at, width, height)) = said.film else {
             return Some(Err(said.line.unwrap_or_else(|| "nothing".into())));
         };
@@ -319,6 +331,13 @@ impl Streams {
             fps,
         };
         Some(Ok((p, said.tokenless)))
+    }
+
+    /// The profiles of the app's player refused for [video]'s picture.
+    fn refused_profiles(&self, video: &str) -> Vec<String> {
+        let shown = hold(&self.shown);
+        let of_it = shown.refused.keys().filter(|(v, _)| v == video);
+        of_it.filter_map(|(_, c)| profile(c)).collect()
     }
 
     fn note_mine(&self, height: i32, vp9: bool, picture: Picture) {
@@ -354,7 +373,7 @@ impl Streams {
         }
         for _ in 0..2 {
             wait(stop, || true).ok()?;
-            let (p, tokenless) = match self.account_picture(video, height, w.vp9)? {
+            let (p, tokenless) = match self.account_picture(video, height, w.vp9, &self.refused_profiles(video))? {
                 Ok(given) => given,
                 Err(e) => {
                     why.push(format!("{}: {e}", ITX.trim_end()));
@@ -398,19 +417,34 @@ impl Streams {
         ahead: &Runner,
         stop: &Arc<AtomicBool>,
     ) -> Result<(Picture, Range), String> {
+        let mut why = Vec::new();
+        match self.find(video, w, ahead, stop, &mut why)? {
+            Some((p, range)) => Ok((p, range.after(why.join("; ")))),
+            None => Err(why.join("; ")),
+        }
+    }
+
+    /// The same; [why]: what each that was not taken answered.
+    fn find(
+        self: &Arc<Streams>,
+        video: &str,
+        w: &FilmWant,
+        ahead: &Runner,
+        stop: &Arc<AtomicBool>,
+        why: &mut Vec<String>,
+    ) -> Result<Option<(Picture, Range)>, String> {
         if !is_video_id(video) {
             return Err("not a video id".into());
         }
         // (the song's own address is being asked for: its answer may bring the picture)
         wait(stop, || self.known(video).is_some() || self.sound.quiet())?;
-        let mut why = Vec::new();
-        if let Some(begun) = self.begin_account(video, w, ahead, stop, &mut why) {
-            return Ok(begun);
+        if let Some(begun) = self.begin_account(video, w, ahead, stop, why) {
+            return Ok(Some(begun));
         }
         wait(stop, || true)?;
         if let Some(p) = self.known_picture(video, w) {
             match self.begin(&p, w, ahead, stop) {
-                Ok(range) => return Ok((p, range)),
+                Ok(range) => return Ok(Some((p, range))),
                 Err(d) => why.push(d.why),
             }
         }
@@ -439,11 +473,11 @@ impl Streams {
                 continue;
             };
             match self.begin(&p, w, ahead, stop) {
-                Ok(range) => return Ok((p, range)),
+                Ok(range) => return Ok(Some((p, range))),
                 Err(d) => why.push(d.why),
             }
         }
-        Err(why.join("; "))
+        Ok(None)
     }
 
     /// [p] open for reading, its first range and the one the song is at on their way. One past the first minute
@@ -525,7 +559,9 @@ impl Streams {
                 let m = mine.find(|m| m.picture.at.video_id == was.video_id && m.picture.at.itag == was.itag)?;
                 (m.height, m.vp9)
             };
-            let (p, _) = self.account_picture(&was.video_id, height, vp9)?.ok()?;
+            let (p, _) = self
+                .account_picture(&was.video_id, height, vp9, &self.refused_profiles(&was.video_id))?
+                .ok()?;
             let same = (p.at.itag == was.itag).then(|| p.at.clone());
             if same.is_some() {
                 self.note_mine(height, vp9, p);
@@ -541,8 +577,8 @@ impl Streams {
     }
 
     /// docs/VIDEO_PLAN.md V0, the device probe: the picture formats every client offers for [video], and of each client's
-    /// 720p H.264 (what most windows show) the first 64 KB, a range past the first megabyte and one three quarters in, as a
-    /// skip asks for; then the other two sizes the player would take, from the first client whose bytes went on. Nothing is
+    /// 720p H.264 (what most windows show) the first 64 KB, a range past the first megabyte, one 90 seconds in and one three
+    /// quarters in, as a skip asks for; then the other two sizes the player would take, from the first client whose bytes went on. Nothing is
     /// shown or kept, and the report names neither the video nor an address.
     pub fn probe_picture(&self, video: &str) -> Probe {
         let probe = |status, summary: String, detail: Vec<String>| Probe {
@@ -574,16 +610,16 @@ impl Streams {
         let mut good = None;
         let mut began = false;
         for (p, all) in &tried {
-            let (line, came) = self.look(p, true);
-            began |= came.is_some();
-            lines.push(line);
+            let looked = self.look(p, true);
+            began |= looked.began;
+            lines.push(looked.line);
             if good.is_none()
-                && let Some(Some(past)) = came
+                && let Some(past) = looked.past
             {
                 good = Some((p, past));
                 for other in [largest(all, Codec::H264, 480), largest(all, Codec::Vp9, 1080)] {
                     if let Some(o) = other.filter(|o| *o != p) {
-                        lines.push(self.look(o, false).0);
+                        lines.push(self.look(o, false).line);
                     }
                 }
             }
@@ -595,9 +631,44 @@ impl Streams {
         }
     }
 
-    /// What came of [p]'s bytes, as a line, and how fast those past the first megabyte did (None within: they were
-    /// refused). None: not even the first ones came.
-    fn look(&self, p: &Picture, whole: bool) -> (String, Option<Option<String>>) {
+    /// The same for the picture the signed-in account's own request gives: what it is, and whether its bytes come at each of
+    /// those places. One that stops without a token is asked for once more, for one with a token. Nothing is shown or kept.
+    pub fn probe_account_picture(&self, video: &str, vp9: bool) -> Probe {
+        let probe = |status, summary: String, lines: Vec<String>| Probe {
+            status,
+            summary,
+            detail: lines.join("\n"),
+        };
+        if !is_video_id(video) {
+            return probe("SKIP", "not a video id".into(), Vec::new());
+        }
+        let mut lines = Vec::new();
+        let mut aside = Vec::new();
+        for _ in 0..2 {
+            let (p, tokenless) = match self.account_picture(video, 720, vp9, &aside) {
+                None if lines.is_empty() => return probe("SKIP", "nobody is signed in".into(), lines),
+                None => break,
+                Some(Err(e)) => {
+                    lines.push(format!("{}: {e}", ITX.trim_end()));
+                    break;
+                }
+                Some(Ok(given)) => given,
+            };
+            let looked = self.look(&p, true);
+            lines.push(looked.line);
+            if looked.whole {
+                return probe("PASS", format!("{}; every range came", p.describe()), lines);
+            }
+            match profile(&p.at.client).filter(|_| tokenless) {
+                Some(p) => aside.push(p),
+                None => break,
+            }
+        }
+        probe("WARN", "the account's own picture does not come whole".into(), lines)
+    }
+
+    /// What came of [p]'s bytes; [whole]: looked at in every place, not past the first megabyte alone.
+    fn look(&self, p: &Picture, whole: bool) -> Looked {
         let get = |from: i64, to: i64| {
             let t = Instant::now();
             match fetch(&*self.net, &p.at, from, to) {
@@ -616,18 +687,42 @@ impl Streams {
             let first = get(0, p.at.bytes.min(PROBE_BYTES) - 1);
             say("first range", &first);
             if first.is_err() {
-                return (line, None);
+                return Looked {
+                    line,
+                    began: false,
+                    past: None,
+                    whole: false,
+                };
             }
         }
         let (from, to) = past(&p.at);
         let next = get(from, to);
         say("past 1 MB", &next);
+        let mut all = next.is_ok();
         if whole && next.is_ok() && from > 0 {
+            let later = range_at(&p.at, LATER_MS) * CHUNK;
             let far = p.at.bytes / 4 * 3;
-            say("three quarters in", &get(far, p.at.bytes.min(far + PROBE_BYTES) - 1));
+            for (what, from) in [("90 s in", later), ("three quarters in", far)] {
+                // (a shorter video, or one whose length is not known)
+                if from > 0 && from < p.at.bytes {
+                    let came = get(from, p.at.bytes.min(from + PROBE_BYTES) - 1);
+                    say(what, &came);
+                    all &= came.is_ok();
+                }
+            }
         }
-        (line, Some(next.ok()))
+        Looked {
+            line,
+            began: true,
+            past: next.ok(),
+            whole: all,
+        }
     }
+}
+
+/// "WEB_REMIX__po" of "InnerTubeX WEB_REMIX__po (signed in)"; None: a client of our own.
+fn profile(client: &str) -> Option<String> {
+    client.strip_prefix(ITX)?.split(" (").next().map(String::from)
 }
 
 /// Until [ready]; an error once [stop] is raised.

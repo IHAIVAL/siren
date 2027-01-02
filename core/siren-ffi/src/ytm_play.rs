@@ -266,6 +266,11 @@ impl YtmStreams {
         self.streams.probe_picture(&video).into()
     }
 
+    /// The same for the picture the signed-in account's own request gives; `vp9`: the device decodes that too.
+    pub fn probe_account_picture(&self, video: String, vp9: bool) -> YtmProbe {
+        self.streams.probe_account_picture(&video, vp9).into()
+    }
+
     /// The self test's look at a known song on ordinary YouTube (docs/YT_PLAIN_PLAN.md): its official recording searched for,
     /// and whether its sound goes on past the first megabyte. Nothing is played or kept.
     pub fn probe_plain(&self, title: String, artist: String, duration_ms: i64) -> YtmProbe {
@@ -340,6 +345,9 @@ pub struct YtmPicture {
     pub height: i32,
     /// "720p H.264 1280x720 24fps, 746kbps, 20 MB, ANDROID_VR 1.65.10": no address.
     pub line: String,
+    /// What those asked before it answered, as an error of `open` says it; none: it was the first.
+    #[uniffi(default = None)]
+    pub passed: Option<String>,
 }
 
 /// A video's picture (docs/VIDEO_PLAN.md V1), read as [YtmBytes] are: in memory only, and always behind the songs' sound.
@@ -361,12 +369,14 @@ impl YtmFilm {
             .streams
             .film(&self.video, &want, &self.ahead, &self.stop)
             .map_err(failed)?;
+        let passed = Some(range.passed().to_string()).filter(|p| !p.is_empty());
         self.range.set(range).map_err(|_| failed("open already".into()))?;
         Ok(YtmPicture {
             step: p.step(),
             width: p.width,
             height: p.height,
             line: p.describe(),
+            passed,
         })
     }
 
@@ -374,10 +384,16 @@ impl YtmFilm {
         self.range.get().map_or(0, Range::size)
     }
 
-    /// At most `most` bytes from `at` on; none past the end. Waits for them.
+    /// At most `most` bytes from `at` on; none past the end. Waits for them. An error names the client, the place and how much
+    /// had come.
     pub fn read(&self, at: i64, most: u32) -> Result<Vec<u8>, YtmStopped> {
         let range = self.range.get().ok_or(Fault::Closed)?;
-        Ok(range.read(at, most as usize)?)
+        range.read(at, most as usize).map_err(|f| match f {
+            Fault::Closed => f.into(),
+            f => YtmStopped::Failed {
+                why: range.told(at, &f),
+            },
+        })
     }
 
     /// Ends whatever waits or is on its way, from any thread; nothing more is fetched.
