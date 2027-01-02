@@ -117,6 +117,10 @@
     <string name="way_trial_now">診断 %1$d/%2$d・タッチで停止</string>
     <string name="way_trial_done">完了しました。上のフレームレポートを共有してください</string>
     <string name="way_trial_stopped">停止しました。計測した分は上のフレームレポートにあります</string>
+    <string name="graphics_check">グラフィックの確認</string>
+    <string name="graphics_check_idle">約3分かかります。Sirenが一度再起動したら、歌詞のある曲を再生してそのままお待ちください。折りたたみ端末は閉じた状態でタップしてください</string>
+    <string name="graphics_check_now">グラフィックを確認中</string>
+    <string name="graphics_check_song">グラフィックの確認：歌詞のある曲を再生してください</string>
     <string name="lyrics_auto">歌詞画面の自動計測</string>
     <string name="lyrics_auto_idle">タップして歌詞画面を%1$d秒開いておく</string>
     <string name="lyrics_auto_running">歌詞画面 %1$d / %2$d秒</string>

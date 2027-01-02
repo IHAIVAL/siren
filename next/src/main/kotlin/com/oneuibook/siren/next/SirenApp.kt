@@ -321,6 +321,8 @@ class SirenApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // (the test builds' second process, which only opens Vulkan and ends: nothing of the app is there)
+        if (BuildConfig.TEST_APP && getProcessName().endsWith(com.oneuibook.siren.next.ci.GraphicsCheck.PROCESS)) return
         com.oneuibook.siren.next.ci.Startup.processStarted(this)
         com.oneuibook.siren.next.selftest.Exits.install(this)
         com.oneuibook.siren.next.core.PhoneTrust.open()

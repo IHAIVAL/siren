@@ -26,6 +26,12 @@ val keystoreProps = Properties().apply {
 val withWatch = listOf("debug", "fast")
 
 /**
+ * The builds that can open Vulkan themselves to measure it (core/siren-gpu, src/testapp's GpuProbe.kt): the test builds alone, and never
+ * before the user presses for it. Neither the library nor the code that loads it is in the official build.
+ */
+val withGraphicsProbe = listOf("debug", "fast")
+
+/**
  * The builds that get the Linux runtime for Spotify's Soloist (soloist-runtime/, docs/SOLOIST_PHONE_SIREN_PLAN.md 6): the test builds
  * (user card 12-26 20:19 KST "Siren 안에 넣기", asked for those) and, since 26.1229.5, the official one (user 12-29 14:16 KST "무손실
  * 왜빼"). Spotify's own program is in none of them. [CheckSoloistRuntime] looks at each APK.
@@ -137,6 +143,7 @@ android {
     }
     sourceSets.getByName("fast").manifest.srcFile("src/testapp/AndroidManifest.xml")
     sourceSets.getByName("fast").res.srcDir("src/testapp/res")
+    for (type in withGraphicsProbe) sourceSets.getByName(type).kotlin.srcDir("src/testapp/kotlin")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -425,6 +432,8 @@ abstract class CoreBindings : CargoTask() {
 abstract class BuildCoreAndroid : CargoTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
     @get:Input abstract val abis: ListProperty<String>
+    /** The libraries wanted: the core itself, and siren-gpu where the test builds' graphics check is. */
+    @get:Input abstract val crates: ListProperty<String>
     @get:Input abstract val minSdk: Property<Int>
     @get:Input abstract val ndkVersion: Property<String>
     @get:Internal abstract val sdk: DirectoryProperty
@@ -434,7 +443,7 @@ abstract class BuildCoreAndroid : CargoTask() {
     @TaskAction fun run() {
         out.get().asFile.deleteRecursively()
         build(listOf("ndk") + abis.get().flatMap { listOf("-t", it) } +
-            listOf("-P", minSdk.get().toString(), "-o", out.get().asFile.path, "build", "--release", "--locked", "-p", "siren-ffi"),
+            listOf("-P", minSdk.get().toString(), "-o", out.get().asFile.path, "build", "--release", "--locked") + crates.get().flatMap { listOf("-p", it) },
             cargoNdk.get().dir("bin").asFile, mapOf("ANDROID_NDK_HOME" to sdk.get().dir("ndk/${ndkVersion.get()}").asFile.path))
     }
 }
@@ -532,6 +541,7 @@ androidComponents {
             sources.from(coreSources)
             // (the same CPU kinds as the other native libraries of this variant: defaultConfig's and its build type's)
             abis.set((android.defaultConfig.ndk.abiFilters + android.buildTypes.getByName(v.buildType!!).ndk.abiFilters).sorted())
+            crates.set(listOf("siren-ffi") + if (v.buildType in withGraphicsProbe) listOf("siren-gpu") else emptyList())
             minSdk.set(v.minSdk.apiLevel)
             ndkVersion.set(android.ndkVersion)
             dependsOn(installNdk, installCmake)
