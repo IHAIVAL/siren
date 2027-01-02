@@ -474,7 +474,7 @@ private fun FsPlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, w: Fl
     val ch = if (shape < 1f) h else minOf(h, w * 0.5f)
     val cw = ch * shape
     val top = (h - ch) / 2f
-    if (img != null) for (layer in 0..2) Canvas(when (layer) { 0 -> Modifier.fillMaxSize().blur(44.dp); 1 -> Modifier.fillMaxSize().blur(12.dp); else -> Modifier.fillMaxSize() }) {
+    if (img != null) for (layer in 0..2) Canvas(when (layer) { 0 -> Modifier.fillMaxSize().blur(30.dp); 1 -> Modifier.fillMaxSize().blur(12.dp); else -> Modifier.fillMaxSize() }) {
         val t = top.dp.toPx(); val r = cw.dp.toPx(); val b = t + ch.dp.toPx()
         val dst = androidx.compose.ui.unit.IntSize(r.roundToInt(), (b - t).roundToInt())
         val at = androidx.compose.ui.unit.IntOffset(0, t.roundToInt())
@@ -484,7 +484,7 @@ private fun FsPlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, w: Fl
         drawIntoCanvas { it.saveLayer(all, Paint()) }
         for (sx in listOf(1f, -1f)) for (sy in listOf(0, -1, 1)) scale(sx, 1f, Offset(r, 0f)) { if (sy == 0) picture() else scale(1f, -1f, Offset(0f, if (sy < 0) t else b)) { picture() } }
         val far = when (layer) { 0 -> 0.62f; 1 -> 0.2f; else -> 0.055f }
-        val mw = r * far
+        val mw = when (layer) { 0 -> 64.dp.toPx(); 1 -> 36.dp.toPx(); else -> 14.dp.toPx() }
         val mid = when (layer) { 0 -> 0.42f; 1 -> 0.5f; else -> 0.5f }
         drawRect(Brush.horizontalGradient(0f to Color.Black, r / size.width to Color.Black, (r + mw * 0.3f) / size.width to Color.Black.copy(alpha = mid), (r + mw) / size.width to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
         val mh = if (layer == 0) maxOf(t, 1f) * 1.6f else r * far
@@ -494,15 +494,15 @@ private fun FsPlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, w: Fl
         drawIntoCanvas { it.restore() }
         if (layer == 2) picture()
     }
-    val gap = if (w < WholeSpot.SMALL) 32f else 48f
+    val gap = if (w < WholeSpot.SMALL) 72f else 88f
     val end = if (FS_TOUCH) 48f else 32f
     val rw = w - cw - gap - end
     val shown = !FS_REST
     if (side != null) Box(Modifier.offset((cw + gap).dp, 0.dp).size(rw.dp, h.dp).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val from = if (shown) (h - FS_CTRL - 70f) / h else (h - 110f) / h
-        val to = if (shown) (h - FS_CTRL - 6f) / h else 1f
-        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.07f to Color.Transparent, 0.17f to Color.Black, from to Color.Black, to to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        val from = if (shown) (h - FS_CTRL - 150f) / h else (h - 170f) / h
+        val to = if (shown) (h - FS_CTRL - 48f) / h else (h - 40f) / h
+        drawRect(Brush.verticalGradient(0f to Color.Transparent, 56f / h to Color.Transparent, 170f / h to Color.Black, from to Color.Black, to to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
     }) {
         if (side == PanelTab.QUEUE) QueueView(p, s, Modifier.padding(bottom = 12.dp), now = false) else LyricsSide(p, s, whole = true)
     }
@@ -527,7 +527,7 @@ private fun FsPlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, w: Fl
             Row(Modifier.fillMaxWidth().padding(top = if (FS_TOUCH) 10.dp else 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) { Heart(p, s, white, white); IconButton(BIcon.MORE, stringResource(R.string.pc_more), ink = white, onClick = p.menus::more); if (side == PanelTab.LYRICS) Small("Aa", false, Modifier.padding(start = 4.dp)) {}; Spacer(Modifier.weight(1f)); Tail(p, s, white, soft, look.accent, rail, if (rw > 420f) 140 else 96, name = 0f) }
         }
     }
-    if (shown) Row(Modifier.offset((cw + gap - 8f).dp, (if (FS_TOUCH) 20 else 8).dp).height(Sizes.CONTROL.dp).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (shown) Row(Modifier.offset((cw + gap - 8f).dp, (if (FS_TOUCH) 20 else 8).dp).height(Sizes.CONTROL.dp).padding(start = 0.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Chevron(white, box = 14)
         Words(stringResource(R.string.close), ink(13.5f, white, STRONG), Modifier.padding(start = 6.dp))
         if (!FS_TOUCH) KeyName("Esc", white.copy(alpha = 0.7f), white.copy(alpha = 0.14f), Modifier.padding(start = 8.dp))
