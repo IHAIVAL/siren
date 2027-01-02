@@ -162,7 +162,7 @@ private fun PathCard(spec: AudioInfo.OutputSpec) {
         Step(BIcon.NOTE, look.text2, stringResource(R.string.bpa_step_source), src)
         Connector()
         Step(BIcon.WAVE, engine, stringResource(R.string.bpa_step_engine),
-            stringResource(if (opened != null && wired.plain) R.string.wired_lossless_through else R.string.bpa_proc_default))
+            stringResource(if (opened != null && wired.plain && (local || !wired.evened)) R.string.wired_lossless_through else R.string.bpa_proc_default))
         Connector()
         Step(if (spec.external || remote) BIcon.HEADPHONES else BIcon.DEVICE, look.accent, stringResource(R.string.bpa_step_output),
             if (outFmt.isEmpty()) outName else "$outName · $outFmt")

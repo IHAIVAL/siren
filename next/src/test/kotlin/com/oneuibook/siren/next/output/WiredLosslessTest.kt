@@ -98,6 +98,8 @@ class WiredLosslessTest {
         assertFalse("a song without it", WiredLossless.badge(good, Quality("OGG", 320, 0, 44.1f)))
         assertFalse("the web player's", WiredLossless.badge(good, Quality.SPOTIFY_WEB))
         assertFalse("16 bits do not hold it", WiredLossless.badge(good.copy(opened = Opened(44_100, ENCODING_PCM_16BIT, 2, 7)), Quality("FLAC", 0, 24, 44.1f)))
+        assertFalse("evened out by Spotify", WiredLossless.badge(good.copy(evened = true), Quality("FLAC", 0, 24, 44.1f), spotifys = true))
+        assertTrue("the user's own are not touched by that", WiredLossless.badge(good.copy(evened = true), Quality("FLAC", 0, 24, 44.1f)))
         WiredLossless.spotify(true)
         assertTrue(now.spotify)
         FakeWired.start(FakeWired())

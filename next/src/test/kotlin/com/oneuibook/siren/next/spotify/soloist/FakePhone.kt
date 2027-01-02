@@ -35,6 +35,10 @@ class FakePhone : SoloistHost {
     /** Spotify's server: the parts it gives before the file is all here. */
     @Volatile var gives: () -> SoloistTrouble? = { null }
 
+    @Volatile override var leveled = false
+    /** How each player was started: whether Spotify evens out the loudness. */
+    val evened = CopyOnWriteArrayList<Boolean>()
+
     override fun begin() { did += "begin" }
 
     override fun fetch() = object : SoloistHost.Fetching {
@@ -50,7 +54,7 @@ class FakePhone : SoloistHost {
 
     override fun play(): SoloistHost.Player {
         refuses?.let { throw it }
-        did += "play"
+        did += "play"; evened += leveled
         return FakePlayer(this).also { p -> player = p; ends?.let(p.over::complete) }
     }
 

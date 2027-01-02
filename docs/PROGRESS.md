@@ -2,6 +2,25 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## Spotify 무손실 음량 평준화 스위치 (2027-01-02, 브랜치 `claude/project-thread-j2vpbf`, 26.1229.5 `ee4cfc27c` 위, 빌드에 없음)
+
+사용자 2027-01-02 요구서 18절(같은 곡이 길마다 다른 크기로 들림), 10:19 KST "ㅇㅇ"(가장 크게 들리는 쪽은 Siren 무손실), 10:21 "ㅇㅇ"(스위치의 기본은 꺼짐). 지시서는 `docs/FULL_SPEC_PLAN.md` 6장 A3(`claude/project-thread-jvk9c6`). **실기기에서 본 적 없음.**
+
+- **확인한 것과 추정**
+  - 코드: 폰의 무손실은 Soloist를 `--volume-normalization off`로 켜서 평준화 없이 나감. PC는 인자를 주지 않아 저장된 값으로 나감(어느 값인지 모름).
+  - Spotify 문서: 고른 값은 Soloist가 저장함. `auto`이거나 안 주면 저장된 값을 씀. `--volume-passthrough`와 같이 쓸 때 평준화가 듣는지는 **적혀 있지 않음**.
+  - 사용자의 귀: 무손실이 셋 중 가장 큼.
+  - **모르는 것**: 일반 음질(숨은 웹 플레이어)이 왜 더 작은지. 계획은 웹 플레이어가 평준화한다고 추정했지만, Spotify의 아티스트 도움말("Loudness normalization on Spotify", 검색 결과로만 읽음)은 웹 플레이어는 평준화하지 않는다고 함. 몇 dB 차이인지도 모름.
+  - Siren은 Soloist의 소리를 재지 않음(CLAUDE.md: 재생에 필요한 것 말고는 분석하지 않음). 그래서 요구서 18.3의 RMS·LUFS 기록은 없음.
+- **한 것**: 설정 > 소리의 "Spotify 무손실" 아래에 스위치 "Spotify 무손실 음량 평준화"(설정이 끝나고 켜져 있을 때만 보임, 기본 꺼짐, `spotify_lossless_even`, 백업에 넣지 않음). 끔 `off`, 켬 `normal`을 늘 명시(`SoloistText.leveling`). 바꾸면 Soloist를 다시 켜고 재생 중이던 곡은 그 자리에서 이어짐. 쉬는 중이면 다음에 켜질 때부터.
+  - `SpotifySoloist.anew`·`renewing`은 PC 줄기(`h2ucww`)에 있던 것을 같은 모양으로 가져옴: 다시 켜지는 동안 누른 곡이 웹 플레이어로 가지 않음.
+  - 켜 두면 신호 경로가 "Spotify 음량 평준화"를 소리를 바꾸는 것으로 적고, "그대로 통과"와 음질 줄의 "유선 무손실"은 나오지 않음. 내 기기 곡은 그대로.
+  - 설명문 `rg_note`: Spotify 앱의 설정은 Siren의 재생에 닿지 않는다고 고침.
+- **PC**: 같은 스위치와 인자를 패치로 만듦(`/mnt/project-files/loudness/pc/`, `h2ucww` `6a1dd9f17` 위).
+
+[실기기]
+- [ ] 무손실 곡을 틀어 둔 채 스위치 켜기: 몇 초 뒤 그 자리에서 이어지는지, 일반 음질이나 Spotify 앱과 크기가 비슷해지는지
+
 ## 26.1229.5: 정식 배포 준비 (브랜치 `claude/release-26.1229.5` = `awcdnj` `ae35d070` + `amisbd` `fdc911f5` + `claude/aside-relayout`)
 
 사용자의 Windows PC에서 한 세션(Cline, 로컬 저장소 `C:\dev\siren`, push는 사용자의 gh 로그인). 이 PC에는 Rust가 없어 빌드와 테스트는 모두 GitHub Actions에서 함. **아래는 모두 실기기에서 본 적 없음.**
