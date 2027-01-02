@@ -81,7 +81,7 @@ internal fun SongWords.now(app: PcApp, s: PlayerState): Long = app.lyricClock.at
  * press there moves the window.
  */
 @Composable
-internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier, whole: Boolean = false, few: Boolean = false, none: @Composable () -> Unit = {}) = BoxWithConstraints(modifier.fillMaxSize()) {
+internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier, whole: Boolean = false, few: Boolean = false, at: Float? = null, none: @Composable () -> Unit = {}) = BoxWithConstraints(modifier.fillMaxSize()) {
     val app = p.app
     val look = LocalLook.current
     val sizes by app.browse.lyrics.sizes.collectAsState()
@@ -112,7 +112,7 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
     val menus = LocalMenus.current
     val share: (List<LyricsTimeline.Shown>, Int) -> Unit = { page, i -> menus?.pop(listOf(MenuEntry(app.getString(R.string.lyrics_share), BIcon.LINK) { shareLine(app, t, words, page, i) })) }
     LyricsPage(lines, { song.now(app, s) }, { app.play.seek(it + off) },
-        Modifier.fillMaxSize().graphicsLayer { colorFilter = tint }.testTag(TAG_LYRICS), anchor = (h * if (whole) LyricsLook.BIG_ANCHOR else LyricsLook.ANCHOR).dp, style = style, header = line(true), footer = line(false), onShare = share)
+        Modifier.fillMaxSize().graphicsLayer { colorFilter = tint }.testTag(TAG_LYRICS), anchor = (at ?: (h * if (whole) LyricsLook.BIG_ANCHOR else LyricsLook.ANCHOR)).dp, style = style, header = line(true), footer = line(false), onShare = share)
     val here = { startLyricsHere(app, t, raw, s.playback.positionAt(SystemClock.elapsedRealtime())) }
     Row(Modifier.align(Alignment.BottomEnd).padding(end = if (whole) 0.dp else 12.dp, bottom = if (whole) 20.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (words.synced && words.srcDurationMs > 0 && (t?.durationMs ?: 0L) > 0 && abs(words.srcDurationMs - t!!.durationMs) > START_NOW_MS && off == 0L && song.marked < 0)

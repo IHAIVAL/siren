@@ -207,6 +207,20 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
             if (names) PageBar(list)
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = if (names) 0.dp else 20.dp, vertical = 2.dp).height(1.dp).background(look.separator))
+        if (System.getenv("AU") != null) {
+            val ps by app.store.state.collectAsState()
+            val q = ps.fileQuality
+            val fmt = q?.steps()?.firstOrNull() ?: if (ps.track?.id?.source == com.oneuibook.siren.next.state.Source.SPOTIFY) "Spotify" else ""
+            val o = app.output()
+            Row(Modifier.fillMaxWidth().padding(horizontal = if (names) 4.dp else 0.dp, vertical = 4.dp).height(if (names) 46.dp else 40.dp).hit({ }, mark = Mark.TABLE).background(look.under, SquircleShape).padding(horizontal = if (names) 12.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (names) Arrangement.Start else Arrangement.Center) {
+                Box(Modifier.size(8.dp).background(if (ps.playback.playing || true) Color(0xFF3DDC84) else look.text2, androidx.compose.foundation.shape.CircleShape))
+                if (names) Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                    Words(o.name, ink(13f, look.text, STRONG))
+                    if (fmt.isNotEmpty()) Words(fmt, ink(12f, look.text2))
+                } else GlyphIcon(o.glyph, look.text, Modifier.padding(start = 6.dp).size(18.dp))
+            }
+        }
         SideItem(stringResource(R.string.tab_settings), names, at == "settings", { go { m.show(Tab.LIBRARY, listOf(Route.Settings("main"))) } }) { Icon(BIcon.SETTINGS, it, Modifier.size(18.dp)) }
     }
 }
