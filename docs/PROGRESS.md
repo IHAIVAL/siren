@@ -12,6 +12,7 @@
   - [실기기] 태블릿 가로에서 자가 진단 한 번.
 - 숨은 카탈로그 페이지(`SpotifyOpen`)도 Widevine을 잡아 둠(`WidevineHold`). 한 기기의 프레임 기록에서 Spotify가 다른 기기에서 나오는 동안 이 페이지의 엔진이 메인 스레드에서 `MediaDrm`을 만들며 802ms 멈췄고, 그때 잡아 둔 것은 없었음. 이제 `WebView`를 만들기 전에 부탁하고 페이지가 갈 때 놓음. 플레이어 페이지와 따로 세어 마지막 것이 놓을 때만 닫음.
   - **실기기에서 증명되지 않음.** 잡아 두면 실제 폰에서 이 멈춤이 짧아지는지는 기기의 프레임 기록이 나오기 전에는 모름. 잡는 것도 다른 스레드에서 시간이 걸리고 페이지는 기다리지 않으므로, 늦게 잡히면 소용없을 수도 있음.
+  - 프레임 기록 "main thread where frames did not come": 멈춘 곳에 `MediaDrm`이 있으면 그 줄 끝에 그 순간의 상태를 적음(`Widevine held by catalog`, `still opening for catalog`, `not held`). 메모만 읽고 `MediaDrm`을 부르지 않음. 자가 진단의 `Widevine:` 줄에도 누가 잡고 있는지 나옴.
 
 ## 27.0102.2: 모은 테스트 빌드, 준비 중 (27.0102.1 `c9db4e07b` 위, 브랜치 `claude/project-thread-awcdnj`)
 

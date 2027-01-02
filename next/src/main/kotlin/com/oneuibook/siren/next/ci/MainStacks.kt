@@ -24,8 +24,8 @@ internal object MainStacks {
     private const val STACKS = 64
     private const val KINDS = 4
 
-    /** One gap: how long, where it was ([FrameStats.placeOf]), and what the stacks came to. */
-    internal class Gap(val ns: Long, val where: String, val stacks: Int, val kinds: List<Pair<String, Int>>)
+    /** One gap: how long, where it was ([FrameStats.placeOf]), what the stacks came to, and how Widevine was held if it was in that ([widevine]). */
+    internal class Gap(val ns: Long, val where: String, val stacks: Int, val kinds: List<Pair<String, Int>>, val widevine: String? = null)
 
     private var main: Thread? = null
     private var thread: Thread? = null
@@ -36,6 +36,8 @@ internal object MainStacks {
     private var until = 0L
     /** The stacks since [last]. */
     private val got = ArrayList<Array<StackTraceElement>>()
+    /** [widevine] at the first of them that has it; guarded by [got]. */
+    private var drm: String? = null
     private val kept = LinkedHashMap<String, MutableList<Gap>>()
 
     /** From the first window on (main thread); [hz]: its refreshes a second. */
@@ -63,8 +65,9 @@ internal object MainStacks {
             val now = System.nanoTime()
             val was = last
             last = now
-            val stacks = synchronized(got) { if (got.isEmpty()) null else got.toList().also { got.clear() } }
-            if (stacks != null && now - was >= KEEP_NS) came(was, now, stacks)
+            var held: String? = null
+            val stacks = synchronized(got) { held = drm; drm = null; if (got.isEmpty()) null else got.toList().also { got.clear() } }
+            if (stacks != null && now - was >= KEEP_NS) came(was, now, stacks, held)
             if (now < until) Choreographer.getInstance().postFrameCallback(this) else on = false
         }
     }
@@ -77,14 +80,21 @@ internal object MainStacks {
             if (late > 0) { LockSupport.parkNanos(this, late); continue }
             val stack = main?.stackTrace ?: return
             // (the mark may have come while it was read: it is of the next stretch then)
-            synchronized(got) { if (last == from && got.size < STACKS) got += stack }
+            synchronized(got) { if (last == from && got.size < STACKS) { got += stack; if (drm == null) drm = widevine(stack) } }
             LockSupport.parkNanos(this, STEP_NS)
         }
     }
 
-    internal fun came(from: Long, to: Long, stacks: List<Array<StackTraceElement>>) {
+    /**
+     * How the app holds Widevine now ([com.oneuibook.siren.next.spotify.WidevineHold.now], a note that is only read), where
+     * [stack] is in Android's DRM; else null. Asked as the stack is read: by the end of the gap the hold may have come.
+     */
+    internal fun widevine(stack: Array<StackTraceElement>): String? =
+        if (stack.any { "MediaDrm" in it.className }) "Widevine " + com.oneuibook.siren.next.spotify.WidevineHold.now else null
+
+    internal fun came(from: Long, to: Long, stacks: List<Array<StackTraceElement>>, widevine: String? = null) {
         val (name, where) = FrameStats.placeOf(from, to)
-        val gap = Gap(to - from, where, stacks.size, kinds(stacks))
+        val gap = Gap(to - from, where, stacks.size, kinds(stacks), widevine)
         synchronized(kept) {
             val l = kept.getOrPut(name) { ArrayList() }
             l += gap; l.sortByDescending { it.ns }
@@ -126,7 +136,7 @@ internal object MainStacks {
         val sb = StringBuilder("main thread where frames did not come (the app's own stacks, every ${STEP_NS / 1_000_000} ms, gaps from ${KEEP_NS / 1_000_000} ms on): ")
         if (kept.isEmpty()) sb.append(if (thread == null) "not watched\n" else "none\n") else sb.append('\n')
         for (l in kept.values) for (g in l) {
-            sb.append("  ").append(g.ns / 1_000_000).append(" ms ").append(g.where).append(", ").append(g.stacks).append(" stacks\n")
+            sb.append("  ").append(g.ns / 1_000_000).append(" ms ").append(g.where).append(", ").append(g.stacks).append(" stacks").append(g.widevine?.let { ", $it" } ?: "").append('\n')
             for ((k, n) in g.kinds) sb.append("    ").append(n).append("x ").append(k).append('\n')
         }
         if (reset) kept.clear()

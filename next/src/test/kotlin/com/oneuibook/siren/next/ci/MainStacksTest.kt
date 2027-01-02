@@ -60,6 +60,22 @@ class MainStacksTest {
         assertTrue(MainStacks.lines(), MainStacks.lines().endsWith("not watched\n"))
     }
 
+    /** A gap of 802 ms in MediaDrm's making did not say whether the app held Widevine then. */
+    @Test fun aGapInWidevineSaysHowItWasHeld() {
+        val drm = at("android.media.MediaDrm.<init>", "org.chromium.media.MediaDrmBridge.<init>", "android.os.Looper.loop")
+        val other = at("com.oneuibook.siren.next.ui.QueueRowsKt.Queue")
+        assertEquals("Widevine not held", MainStacks.widevine(drm))
+        assertEquals(null, MainStacks.widevine(other))
+        val t = 1_000_000_000L
+        FrameStats.happened("the window came", t)
+        MainStacks.came(t + 100 * ms, t + 902 * ms, listOf(drm), "Widevine held by catalog")
+        MainStacks.came(t + 1000 * ms, t + 1040 * ms, listOf(other))
+        val l = MainStacks.lines(true).lines().filter { "after the window came" in it }
+        assertEquals(2, l.size)
+        assertTrue(l[0], l[0].startsWith("  802 ms ") && l[0].endsWith(", 1 stacks, Widevine held by catalog"))
+        assertTrue(l[1], l[1].endsWith(", 1 stacks"))
+    }
+
     /** What a movement left behind ends where the next one is asked for: that one's preparation was counted in it. */
     @Test fun afterEndsAtTheNextAsk() {
         val t = 1_000_000_000L
