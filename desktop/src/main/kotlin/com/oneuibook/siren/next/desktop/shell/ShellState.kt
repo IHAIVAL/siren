@@ -108,9 +108,10 @@ internal class ShellState(private val prefs: SharedPreferences) {
         if (t != PanelTab.INFO) prefs.edit().putString(PANEL, t?.name ?: "").apply()
     }
 
-    /** The panel as it was last, or away. */
-    fun panel() = if (panel != null) { last = panel!!; open(null) } else open(last)
-    private var last = panel ?: PanelTab.NOW
+    /** The panel's own button: it opens with what plays, always, and is shut with whatever lies over that (user 2027-01-02 20:45 KST "전개 버튼 누르면 기본 패널인채 열리고", "패널 끄면 같이 꺼지고"). */
+    fun panel() = open(if (panel == null) PanelTab.NOW else null)
+    /** One step back, as on the phone: to what plays, then away. */
+    fun panelBack() = open(if (panel == PanelTab.NOW) null else PanelTab.NOW)
 
     fun widen(to: Float, done: Boolean) {
         panelW = to.coerceIn(Sizes.PANEL_MIN.toFloat(), Sizes.PANEL_MAX.toFloat())

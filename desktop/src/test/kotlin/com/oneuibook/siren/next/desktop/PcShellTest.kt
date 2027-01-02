@@ -290,6 +290,13 @@ class PcShellTest : PcWindowRig() {
         shot("panel_shut", 0.8f)
         assertNull(app.shell.panel)
         assertFalse(there(TAG_PANEL))
+        // (shut from the lyrics or the queue it opens with what plays again, and Back over a narrow page is one step)
+        for (t in listOf(PanelTab.LYRICS, PanelTab.QUEUE, PanelTab.INFO)) EventQueue.invokeAndWait {
+            app.shell.open(t); app.shell.panel(); assertNull("$t", app.shell.panel)
+            app.shell.panel(); assertEquals("$t", PanelTab.NOW, app.shell.panel)
+            app.shell.open(t); app.shell.panelBack(); assertEquals("$t", PanelTab.NOW, app.shell.panel)
+            app.shell.panelBack(); assertNull("$t", app.shell.panel)
+        }
     }
 
     @Test fun `the whole window has its controls in a row along its foot, nothing over the cover, and ways out`() {

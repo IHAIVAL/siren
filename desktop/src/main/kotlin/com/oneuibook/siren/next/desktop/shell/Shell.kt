@@ -270,7 +270,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                     }
                     }
                 }
-                BackHandler(shell.panel != null && w < ShellState.BESIDE) { shell.open(null) }
+                BackHandler(shell.panel != null && w < ShellState.BESIDE) { shell.panelBack() }
                 BackHandler(shell.drawer) { shell.drawer = false }
                 BackHandler(shell.whole) { shell.whole(false) }
                 // (nothing is closed or gone back from that is not seen)
