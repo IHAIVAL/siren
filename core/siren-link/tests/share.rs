@@ -739,6 +739,39 @@ fn a_like_given_after_the_likes_were_deleted_stays_though_the_other_clock_runs_a
     }
 }
 
+/// One like given after the likes were deleted, before the two met, is no reason for the other's old ones to come back.
+#[test]
+fn likes_deleted_here_and_one_liked_again_do_not_bring_the_others_back() {
+    for a_first in [true, false] {
+        let (a, b) = two();
+        let both = || {
+            if a_first { meet(&a, &b) } else { meet(&b, &a) }
+        };
+        for song in ["1", "2", "3"] {
+            a.like(sp(song));
+        }
+        both();
+        assert_eq!(b.ids(LIKED), ["3", "2", "1"]);
+        // (at one moment, and one of them a song that was among them)
+        a.change(LIKED, |l, now| l.delete(LIKED, now));
+        a.like(sp("2"));
+        a.like(sp("7"));
+        both();
+        for d in [&a, &b] {
+            assert_eq!(d.ids(LIKED), ["7", "2"], "{}", d.phone.name);
+        }
+        assert_eq!(a.digest(), b.digest());
+        // taken from a service's own list, with the day it was liked there
+        a.change(LIKED, |l, now| l.delete(LIKED, now));
+        let then = Entry { at: 5, ..sp("8") };
+        a.change(LIKED, |l, now| l.import_liked(vec![then], now));
+        both();
+        for d in [&a, &b] {
+            assert_eq!(d.ids(LIKED), ["8"], "{}", d.phone.name);
+        }
+    }
+}
+
 #[test]
 fn lyrics_and_timing_set_here_after_those_from_a_clock_that_runs_ahead_win() {
     let (a, b) = two();

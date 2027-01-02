@@ -2,7 +2,7 @@
 //! changes nothing; and devices that change it at once end the same.
 
 use siren_sync::entry::{LIKED, LOCAL, SPOTIFY};
-use siren_sync::merge::{Doc, docs};
+use siren_sync::merge::{self, Doc, docs};
 use siren_sync::{Entry, Playlist};
 use siren_text::json;
 use std::collections::BTreeMap;
@@ -154,6 +154,102 @@ fn the_same_song_liked_on_two_devices_is_liked_once() {
 
 /// A music server's song has one id on every device: liked on two of them it is one song. A phone's own files are told
 /// apart by the device.
+fn deleted(d: Doc, dropped_at: i64) -> Doc {
+    Doc { dropped_at, ..d }
+}
+
+/// Put together in either order, and again with what came of it, it is the same.
+#[track_caller]
+fn either_way(a: &Doc, b: &Doc) -> Doc {
+    let m = docs(a, b);
+    same(&m, &docs(b, a));
+    for (x, y) in [(&m, a), (a, &m), (&m, b), (b, &m), (&m, &m)] {
+        same(&m, &docs(x, y));
+    }
+    m
+}
+
+/// How a Siren up to CN9b put two together.
+fn docs_before(a: &Doc, b: &Doc) -> Doc {
+    let dropped_at = a.dropped_at.max(b.dropped_at);
+    let playlist = match (&a.playlist, &b.playlist) {
+        (Some(x), Some(y)) => Some(merge::playlists(x, y)),
+        (x, y) => x.as_ref().or(y.as_ref()).cloned(),
+    };
+    let last = |p: &Playlist| {
+        let rows = p.tracks.iter().map(|e| e.at).chain(p.gone.values().copied());
+        rows.chain([p.name_at, p.cover_at, p.order_at]).max().unwrap_or(0)
+    };
+    Doc {
+        playlist: playlist.filter(|p| dropped_at == 0 || last(p) > dropped_at),
+        dropped_at,
+        ..a.clone()
+    }
+}
+
+#[test]
+fn likes_deleted_here_and_one_liked_again_do_not_bring_the_others_back() {
+    // (song 1 liked before the delete and again after it: the row with the smaller id is the old one)
+    let old = vec![row("aa", "1", 10), row("ab", "2", 11), row("ac", "3", 100)];
+    let here = deleted(liked(vec![row("zz", "1", 101), row("zy", "9", 101)]), 100);
+    let m = either_way(&here, &liked(old));
+    assert_eq!((rows(&m), m.dropped_at), (vec!["zz", "zy"], 100));
+}
+
+#[test]
+fn a_like_given_there_after_the_delete_stays_alone() {
+    let there = liked(vec![row("bn", "7", 150), row("aa", "1", 10), row("ab", "2", 11)]);
+    let here = Doc {
+        playlist: None,
+        ..deleted(liked(vec![]), 100)
+    };
+    assert_eq!(rows(&either_way(&here, &there)), ["bn"]);
+    // (nothing given there after it: deleted on both)
+    let before = liked(vec![row("aa", "1", 10)]);
+    assert_eq!(either_way(&here, &before).playlist, None);
+}
+
+/// Only the likes: another playlist deleted here and changed there, on a device that had not heard, comes back whole.
+#[test]
+fn a_playlist_deleted_here_and_changed_there_comes_back_whole() {
+    let there = there(mix(vec![row("r1", "1", 10), row("r2", "2", 11), row("r3", "3", 150)]));
+    assert_eq!(rows(&either_way(&doc(None, 100), &there)), ["r1", "r2", "r3"]);
+}
+
+/// A Siren from before takes the deleted likes out as well, and the two end with the same: else each would send the other
+/// its own for ever.
+#[test]
+fn a_siren_from_before_ends_with_the_same_likes() {
+    let here = deleted(liked(vec![row("zz", "1", 101)]), 100);
+    let there = liked(vec![row("aa", "1", 10), row("ab", "2", 11), row("bn", "7", 150)]);
+    let m = docs(&here, &there);
+    assert_eq!(rows(&m), ["bn", "zz"]);
+    same(&m, &docs_before(&there, &m));
+    // (it was told first, and had all of them back)
+    let back = docs_before(&there, &here);
+    assert_eq!(rows(&back).len(), 3);
+    let m = docs(&here, &back);
+    same(&m, &docs_before(&back, &m));
+    assert!(!rows(&m).contains(&"ab"), "{:?}", rows(&m));
+}
+
+/// Likes that came back with an earlier Siren, after a delete, stand on the device that deleted them: they are the user's
+/// likes now, and an update takes none of them.
+#[test]
+fn likes_that_had_come_back_before_are_left() {
+    let rows_then = || vec![row("n", "9", 101), row("aa", "1", 10), row("ab", "2", 11)];
+    let (a, b) = (deleted(liked(rows_then()), 100), deleted(liked(rows_then()), 100));
+    let mut more = rows_then();
+    more.insert(0, row("o", "8", 200));
+    assert_eq!(
+        rows(&either_way(&a, &deleted(liked(more), 100))),
+        ["o", "n", "aa", "ab"]
+    );
+    assert_eq!(rows(&either_way(&a, &b)).len(), 3);
+    // (a third device that never heard of the delete)
+    assert_eq!(rows(&either_way(&a, &liked(vec![row("aa", "1", 10)]))).len(), 3);
+}
+
 #[test]
 fn a_servers_song_liked_on_two_devices_is_liked_once() {
     let song = |id: &str, rid: &str, dev: &str| Entry {
@@ -331,6 +427,99 @@ fn devices_editing_at_once_end_the_same() {
         same(&all[1], &all[2]);
         same(&all[0], &docs(&all[0], &all[0]));
     }
+}
+
+/// Two of [all] meet as the link has it (core/siren-link, `Exchange::came`): each gets the other's at once, and answers
+/// while what came of it is not what it got. [old]: one that puts them together as a Siren from before CN9c.
+fn meet(all: &mut [Doc], i: usize, j: usize, old: Option<usize>) {
+    if i == j {
+        return;
+    }
+    let mut mail = vec![(i, all[j].clone()), (j, all[i].clone())];
+    for _ in 0..8 {
+        for (to, got) in std::mem::take(&mut mail) {
+            let put = if old == Some(to) { docs_before } else { docs };
+            all[to] = put(&all[to], &got);
+            if all[to].json() != got.json() {
+                mail.push((if to == i { j } else { i }, all[to].clone()));
+            }
+        }
+        if mail.is_empty() {
+            return same(&all[i], &all[j]);
+        }
+    }
+    panic!("they answer each other for ever");
+}
+
+/// The same with the likes, deleted now and then on one of them.
+#[test]
+fn devices_that_like_and_delete_the_likes_at_once_end_the_same() {
+    for seed in 0..200 {
+        let all = likes_at_once(seed, None);
+        let mut kept = all.playlist.iter().flat_map(|p| &p.tracks);
+        assert!(kept.all(|e| e.at > all.dropped_at), "seed {seed}");
+    }
+}
+
+/// (A delete made on that one can still bring the others' back, as it did; they end the same all the same.)
+#[test]
+fn with_a_siren_from_before_they_end_the_same_too() {
+    (0..200).for_each(|seed| drop(likes_at_once(seed, Some(2))));
+}
+
+fn likes_at_once(seed: u64, old: Option<usize>) -> Doc {
+    let mut dice = Dice(5_000 + seed);
+    let mut clock = 100;
+    let mut all = vec![liked(vec![row("s1", "1", 1), row("s2", "2", 1)]); 3];
+    for n in 0..60 {
+        let i = dice.below(3);
+        clock += 1 + dice.below(4) as i64;
+        let d = &mut all[i];
+        match dice.below(8) {
+            0..=3 => {
+                let list = d.playlist.get_or_insert_with(|| {
+                    let name_at = clock;
+                    Playlist {
+                        name_at,
+                        ..liked(vec![]).playlist.unwrap()
+                    }
+                });
+                let song = dice.below(12).to_string();
+                if list.tracks.iter().all(|e| e.id != song) {
+                    let rid = format!("{}{n}", ["a", "m", "z"][dice.below(3)]);
+                    list.tracks.insert(0, Arc::new(row(&rid, &song, clock)));
+                }
+            }
+            4 => {
+                let Some(list) = d.playlist.as_mut().filter(|l| !l.tracks.is_empty()) else {
+                    continue;
+                };
+                let out = list.tracks.remove(dice.below(list.tracks.len()));
+                list.gone.insert(out.rid.clone(), clock);
+            }
+            5 if d.playlist.is_some() => {
+                *d = Doc {
+                    playlist: None,
+                    ..deleted(d.clone(), clock)
+                }
+            }
+            _ => {
+                let j = dice.below(3);
+                if old.is_none() {
+                    either_way(&all[i], &all[j]);
+                }
+                meet(&mut all, i, j, old);
+            }
+        }
+    }
+    for _ in 0..2 {
+        for (i, j) in (0..9).map(|k| (k / 3, k % 3)) {
+            meet(&mut all, i, j, old);
+        }
+    }
+    same(&all[0], &all[1]);
+    same(&all[1], &all[2]);
+    all.remove(0)
 }
 
 #[test]
