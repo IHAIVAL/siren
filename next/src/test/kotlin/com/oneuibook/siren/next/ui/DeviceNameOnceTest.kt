@@ -131,22 +131,22 @@ class DeviceNameOnceTest : PlayerRig() {
         assertTrue("both kinds of page were there: $onTheLine, $elsewhere", onTheLine > 5 && elsewhere > 20)
     }
 
-    /** One row with the output's icon alone: the name is the quality line's; with the name by the icon it is there. */
+    /** The one row: the figures alone, and the name after them a word of its own, however long (user 2027-01-02 "원격 재생할때 디바이스 이름 어디 나옴?"). */
     @Test fun theOneRow() {
         val s = PlayerState(track = Track(TrackId("ytm:abcdefghijk"), "Idol", "YOASOBI", durationMs = 213_000), playback = Playback(playing = false, durationMs = 213_000),
             output = OutputDevice("s1", name, OutputDevice.Kind.SIREN, "TABLET"), fileQuality = Quality("AAC", 256, 0, 0f))
         val row = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        val room = mutableStateOf(0f)
-        row.setContent { Plateau(s, LBox(0f, 0f, 1100f, 96f), 0f, PlateauRows.Form(kind = Classic.Form.LINE, name = room.value), OutputLabel(name, Glyph.DEVICE_TABLET), Still, true) }
+        val room = mutableStateOf(1100f)
+        row.setContent { Plateau(s, LBox(0f, 0f, room.value, PlateauRows.LINE_H), 0f, PlateauRows.Form(kind = Classic.Form.LINE, h = PlateauRows.LINE_H), OutputLabel(name, Glyph.DEVICE_TABLET), Still, true) }
         fun look(): List<SemanticsNode> {
             Frames.run(30)
             val rt = find(row.window.decorView)!!
             rt.measureAndLayoutForTest()
             return under(rt.semanticsOwner.unmergedRootSemanticsNode)
         }
-        look().let { n -> assertEquals(emptyList<String>(), texts(n)); assertEquals("$name · AAC 256kbps", quality(n)) }
-        // (the tablet's row has the name by the icon, 12-28: the figures alone at the left)
-        room.value = 80f
+        look().let { n -> assertEquals(listOf(name), texts(n)); assertEquals("AAC 256kbps", quality(n)) }
+        // (the narrowest window's)
+        room.value = 824f
         look().let { n -> assertEquals(listOf(name), texts(n)); assertEquals("AAC 256kbps", quality(n)) }
     }
     private object Still : PlateauActions {

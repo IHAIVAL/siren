@@ -104,9 +104,24 @@ jobs:
         working-directory: core
         run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
       - if: matrix.part == 'tests'
-        run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :wear:testDebugUnitTest -PsirenVersionName="$VER" -PsirenVersionCode="$CODE"
+        # (Maven Central refuses GitHub's shared addresses now and then, 429: then, and only then, again; what ran already is kept)
+        run: |
+          chmod +x gradlew; set -o pipefail
+          for i in 1 2 3 4 5; do
+            ./gradlew --no-daemon --continue :next:testDebugUnitTest :wear:testDebugUnitTest -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" 2>&1 | tee "$RUNNER_TEMP/gradle.log" && exit 0
+            grep -q 'Received status code 429' "$RUNNER_TEMP/gradle.log" || exit 1
+            echo "::notice::a server refused a library (429), asked again in $((i * 2)) min"; sleep $((i * 120))
+          done
+          exit 1
       - if: matrix.part == 'apk'
-        run: chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast :wear:assembleFast -PsirenSoloistRuntime=require -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+        run: |
+          chmod +x gradlew; set -o pipefail
+          for i in 1 2 3 4 5; do
+            ./gradlew --no-daemon :next:assembleFast :wear:assembleFast -PsirenSoloistRuntime=require -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}" 2>&1 | tee "$RUNNER_TEMP/gradle.log" && exit 0
+            grep -q 'Received status code 429' "$RUNNER_TEMP/gradle.log" || exit 1
+            echo "::notice::a server refused a library (429), asked again in $((i * 2)) min"; sleep $((i * 120))
+          done
+          exit 1
       - if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/siren-test.jks"
       - if: always() && matrix.part == 'tests'
@@ -119,6 +134,11 @@ jobs:
               for c in r.iter('testcase'):
                   for e in list(c.findall('failure')) + list(c.findall('error')):
                       bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:200]}")
+          # (why a behaviour test failed: the log has only its line)
+          for p in glob.glob('next/build/test-results/behaviourDebugUnitTest/*.xml'):
+              for c in ET.parse(p).getroot().iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {' '.join((e.get('message') or '').split())[:900]}")
           for p in glob.glob('next/build/test-results/testDebugUnitTest/*SignalPathPageTest.xml'):
               for l in open(p, encoding='utf-8'):
                   if 'SIGDUMP' in l: print(l.rstrip()[:1500])

@@ -369,6 +369,7 @@ object FrameStats {
         if (reset) {
             h.captionDraws = 0; h.captionClockReads = 0; h.rasterized.set(0); h.rasterBytes.set(0); h.evictedUnused.set(0)
             com.oneuibook.siren.next.look.Stage.pouredMade.set(0); com.oneuibook.siren.next.look.Stage.pouredHere.set(0)
+            com.oneuibook.siren.next.look.Stage.pouredLate.set(0); com.oneuibook.siren.next.look.Stage.pouredBare.set(0)
             rasterSince = nowMs()
             synchronized(lock) { seeks = 0; seekFrames = 0; seekLate = 0; seekOver50 = 0; seekWorst = 0L }
         }
@@ -382,8 +383,9 @@ object FrameStats {
     @JvmStatic fun rasterLine(): String {
         val h = com.mocharealm.accompanist.lyrics.ui.LyricsHooks
         val secs = ((nowMs() - rasterSince) / 1000.0).coerceAtLeast(1.0)
-        return String.format(Locale.US, "lyrics rasters: %.2f lines / s, evicted before drawn %d; poured backgrounds blurred %d, %d of them while drawing\n",
-            h.rasterized.get() / secs, h.evictedUnused.get(), com.oneuibook.siren.next.look.Stage.pouredMade.get(), com.oneuibook.siren.next.look.Stage.pouredHere.get()) + seekLine()
+        return String.format(Locale.US, "lyrics rasters: %.2f lines / s, evicted before drawn %d; poured backgrounds blurred %d, %d of them while drawing; drawn before their page was there: %d on a neighbour's, %d on none\n",
+            h.rasterized.get() / secs, h.evictedUnused.get(), com.oneuibook.siren.next.look.Stage.pouredMade.get(), com.oneuibook.siren.next.look.Stage.pouredHere.get(),
+            com.oneuibook.siren.next.look.Stage.pouredLate.get(), com.oneuibook.siren.next.look.Stage.pouredBare.get()) + seekLine()
     }
 
     // ---- (2.0.3 R4, user "가사 끌어내려서 타임스탬프 이동 직후 버벅임") the frames in the second after a lyrics seek ----

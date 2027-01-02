@@ -132,7 +132,9 @@ class SplitMove(val k: () -> Float, val toW: Float,
                 /** The page's width beside the player on this frame, its handle between two lines too: to be read where things are laid out. */
                 val now: () -> Float = { toW },
                 /** The pages' area there, over which a page's background goes: the page and the library's column beside it ([com.oneuibook.siren.next.ui.ColumnWay]). */
-                val area: Float = toW) {
+                val area: Float = toW,
+                /** The rails' cards are made for each size on the way ([rememberRailDp]); else they have the wide page's until it is over, and the page is not composed for it. */
+                val cards: Boolean = true) {
     /** A length that is [full] in a page [pageW] wide and [to] beside the player, now. Nothing moves in a page already that narrow. */
     fun at(pageW: Float, full: Float, to: Float): Float = if (pageW <= toW + 1f) full else full + (to - full) * k().coerceIn(0f, 1f)
     /** How wide the background of a page is now whose area is [full]. */
@@ -199,7 +201,7 @@ fun rememberRailDp(): Dp {
     val least = LocalPageHead.current.cards
     return byPageW { pageW ->
         val full = win.railDp(pageW).coerceAtLeast(least)
-        val to = move?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)).coerceAtLeast(least) } ?: full
+        val to = move?.takeIf { it.cards }?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)).coerceAtLeast(least) } ?: full
         if (move == null || to == full) full else move.at(if (pageW > 0f) pageW else win.w, full.toFloat(), to.toFloat()).roundToInt()
     }.dp
 }
@@ -533,7 +535,10 @@ fun isAway(id: String): Boolean {
     val down by net.reach.down.collectAsState()
     val kept by net.cache.changes.collectAsState()
     val lenders by net.lenders.collectAsState()
-    return remember(id, down, kept, lenders) { !net.playable(song) }
+    // (a song of a queue handed over here may be of a server that is added only later)
+    val servers = net.status.collectAsState()
+    val known by remember(song) { computedStateOf { song.substringBefore('.') in servers.value } }
+    return remember(id, down, kept, lenders, known) { !net.playable(song) }
 }
 
 const val TAG_NET = "net_song"

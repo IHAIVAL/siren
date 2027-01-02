@@ -22,6 +22,7 @@
     <string name="link_problem">ネットワーク: %1$s</string>
     <string name="link_hand_failed">%1$sで再生を始められませんでした。</string>
     <string name="link_nothing_playable">このデバイスで再生できる曲がありません。</string>
+    <string name="link_songs_missing">%1$d曲は今このデバイスで再生できません。キューに残したまま、スキップします。</string>
     <string name="link_lost">%1$sに接続できません。▶を押すとここで続きを再生します。</string>
     <string name="link_add_device">デバイスを追加</string>
     <string name="link_add_device_note">6桁のコードを表示</string>

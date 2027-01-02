@@ -45,6 +45,7 @@ class LocalRoutes(
     @Volatile var preferredId: Int? = null
         private set
 
+    private val bt = BtForms(appContext)
     private var started = false
     /** The system route the sound was asked to go to and has not reached yet, and what was picked. */
     private var moving: Outputs.Route? = null
@@ -106,7 +107,18 @@ class LocalRoutes(
         // (a preferred output that went away is let go: the player follows the system again)
         preferredId?.let { id -> if (devs.none { it.id == id }) letGo() }
         val own = if (preferredId != null && localSong()) ownRoute(devs)?.let { r -> routes.firstOrNull { it == r } ?: routes.firstOrNull { Outputs.same(it, r) } ?: r } else null
-        _now.value = Now(routes, own ?: if (seen != null) seen.selected ?: unnamed(routes) else current(routes))
+        _now.value = Now(routes.map(bt::told), (own ?: if (seen != null) seen.selected ?: unnamed(routes) else current(routes))?.let(bt::told).let(::toCar))
+    }
+
+    /** Android Auto is on ([com.oneuibook.siren.next.car.Car.on]): what would be the phone's speaker is the car. */
+    var inCar = false
+        set(v) { if (field != v) { field = v; read() } }
+
+    private fun toCar(r: Outputs.Route?): Outputs.Route? = when {
+        !inCar -> r
+        r == null -> Outputs.Route(0, "", OutputDevice.Kind.THIS_PHONE, form = Outputs.Form.CAR)
+        r.kind == OutputDevice.Kind.THIS_PHONE -> r.copy(form = Outputs.Form.CAR)
+        else -> r
     }
 
     /** Where the on-device song goes: what its player says while it plays (3.7.4: never just the pick), else the pick. */
@@ -287,7 +299,7 @@ class LocalRoutes(
     private fun route(d: AudioDeviceInfo): Outputs.Route? {
         val kind = kindOf(d) ?: return null
         val name = if (kind == OutputDevice.Kind.THIS_PHONE) "" else d.productName?.toString().orEmpty().trim()
-        return Outputs.Route(d.id, name, kind)
+        return Outputs.Route(d.id, name, kind, form = formOf(d.type))
     }
 
     companion object {
@@ -338,6 +350,9 @@ class LocalRoutes(
         /** [d]'s kind by its type; one of a type Siren does not know is Bluetooth when its address is. */
         fun kindOf(d: AudioDeviceInfo): OutputDevice.Kind? = kindOf(d.type)
             ?: OutputDevice.Kind.BLUETOOTH.takeIf { d.type !in INNER && runCatching { BT_ADDRESS.matches(d.address) }.getOrDefault(false) }
+
+        /** What the type itself says a Bluetooth output is. */
+        fun formOf(type: Int): Outputs.Form = if (type == AudioDeviceInfo.TYPE_BLE_SPEAKER) Outputs.Form.SPEAKER else Outputs.Form.UNSAID
 
         fun kindOf(type: Int): OutputDevice.Kind? = when (type) {
             AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> OutputDevice.Kind.THIS_PHONE
