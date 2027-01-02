@@ -159,3 +159,4 @@
 239	27.0102.1	c9db4e0	2027-01-02T04:06:02Z	siren-27.0102.1-b239-c9db4e0.apk	27.0102.1: the PC's stand-in of the phone's main thread for the shared tests; update-check starts from the last test build given (b236, 9c2e51172)
 242	27.0102.2	70196a9	2027-01-02T07:41:42Z	siren-27.0102.2-b242-70196a9.apk	27.0102.2: a queue's row is counted once in its test, however many words it asks for; PC view in the notes
 243	27.0102.2	b1edb14	2027-01-02T08:07:28Z	siren-27.0102.2-b243-b1edb14.apk	27.0102.2: notes: what closes the build
+248	27.0103.1	243017d	2027-01-02T14:17:06Z	siren-27.0103.1-b248-243017d.apk	27.0103.1: the state sync's last notes (eykjf9 14613e8a4)
