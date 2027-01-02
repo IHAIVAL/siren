@@ -1,6 +1,13 @@
-//! The box around every message: AES-256-GCM with the group's key and a random nonce, the sender's id in what it vouches
-//! for. A device of no such group on the same Wi-Fi can neither read a message nor make or change one.
+//! The box around every message. A device of no such group on the same Wi-Fi can neither read a message nor make or change
+//! one.
+//!
+//! The first word on a connection: AES-256-GCM with the group's key and a random nonce, the sender's id in what it vouches
+//! for. Each side puts random bytes of its own into it, and from both and the group's key comes a key for each direction of
+//! this one connection ([`Talk`]), as for the songs ([`crate::lane`]): what was said on another connection opens nothing here,
+//! whatever the clocks say. With a Siren that sends no such bytes (before 2027-01) every word is sealed as the first, and one
+//! from another time, or that came already, is dropped ([`Replay`]).
 
+use crate::code::hkdf;
 use crate::random;
 use ring::aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
 use std::collections::{HashSet, VecDeque};
@@ -31,8 +38,76 @@ pub(crate) fn unshut(key: &LessSafeKey, aad: &[u8], sealed: &[u8]) -> Option<Vec
     Some(rest)
 }
 
+/// The random bytes a side puts into its first word.
+pub const FIRST: usize = 16;
+
+/// A key for one direction of one connection, and how many words it sealed.
+pub(crate) struct Counted {
+    pub key: LessSafeKey,
+    n: u64,
+}
+
+impl Counted {
+    /// From the group's key; `salt` has random bytes of both sides.
+    pub fn new(group_key: &[u8; 32], info: &str, salt: &[u8]) -> Self {
+        let key = hkdf(group_key, info, 32, salt).try_into().expect("as long as asked");
+        Self {
+            key: cipher(&key),
+            n: 0,
+        }
+    }
+
+    pub fn nonce(&mut self) -> Nonce {
+        let n = self.this_one();
+        self.n += 1;
+        n
+    }
+
+    fn this_one(&self) -> Nonce {
+        let mut b = [0; NONCE_LEN];
+        b[4..].copy_from_slice(&self.n.to_be_bytes());
+        // (a key of this connection's own, and no number twice)
+        Nonce::assume_unique_for_key(b)
+    }
+}
+
+/// The words of one connection after the first, as one side has them.
+pub struct Talk {
+    other: String,
+    out: Counted,
+    in_: Counted,
+}
+
+impl Talk {
+    /// The device at the other end: the words are its.
+    pub fn other(&self) -> &str {
+        &self.other
+    }
+
+    pub fn seal(&mut self, plain: &[u8]) -> Vec<u8> {
+        let mut sealed = plain.to_vec();
+        let nonce = self.out.nonce();
+        self.out
+            .key
+            .seal_in_place_append_tag(nonce, Aad::empty(), &mut sealed)
+            .expect("no message is that long");
+        sealed
+    }
+
+    /// The next word of the other side's; None for anything else, which changes nothing.
+    pub fn open(&mut self, sealed: &[u8]) -> Option<Vec<u8>> {
+        let mut plain = sealed.to_vec();
+        let nonce = self.in_.this_one();
+        let n = self.in_.key.open_in_place(nonce, Aad::empty(), &mut plain).ok()?.len();
+        self.in_.n += 1;
+        plain.truncate(n);
+        Some(plain)
+    }
+}
+
 pub struct Seal {
     key: LessSafeKey,
+    raw: [u8; 32],
     group: String,
 }
 
@@ -40,7 +115,21 @@ impl Seal {
     pub fn new(key: &[u8; 32], group: &str) -> Self {
         Self {
             key: cipher(key),
+            raw: *key,
             group: group.to_owned(),
+        }
+    }
+
+    /// What device `me` says and hears on a connection to `other` after the first words; each with its random bytes.
+    pub fn talk(&self, me: (&str, &[u8; FIRST]), other: (&str, &[u8; FIRST])) -> Talk {
+        let way = |from: (&str, &[u8; FIRST]), to: (&str, &[u8; FIRST])| {
+            let info = format!("siren-link-talk-v2|{}|{}|{}", self.group, from.0, to.0);
+            Counted::new(&self.raw, &info, &[&from.1[..], to.1].concat())
+        };
+        Talk {
+            other: other.0.to_owned(),
+            out: way(me, other),
+            in_: way(other, me),
         }
     }
 
@@ -76,7 +165,8 @@ pub(crate) fn in_time(ts: i64, now: i64) -> bool {
     now.abs_diff(ts) <= WINDOW_MS as u64
 }
 
-/// Messages carry their time and a random number: one that came already, or from another time, is dropped.
+/// Messages sealed with the group's key carry their time and a random number: one that came already, or from another time,
+/// is dropped.
 #[derive(Default)]
 pub(crate) struct Replay {
     order: VecDeque<(i64, i64)>,

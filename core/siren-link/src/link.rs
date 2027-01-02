@@ -10,7 +10,7 @@ use crate::find::Sought;
 use crate::here::Here;
 use crate::hub::{Hub, Out, TICK_MS, Way};
 use crate::lane::{self, Lanes, Lender, Route, Trouble, What};
-use crate::net::{Carrier, Door, Lines, Said, begun, dial, dials, peer_id, service_name};
+use crate::net::{Carrier, Door, Guest, Lines, Said, begun, dial, dials, peer_id, service_name};
 use crate::seal::Seal;
 use crate::session::{self, Now};
 use crate::share::{Share, Thing};
@@ -437,6 +437,8 @@ struct Net {
     dialing: HashSet<String>,
     /// Where the ways this device dialled go.
     dialled: HashMap<Way, SocketAddr>,
+    /// The ones others dialled.
+    guests: HashMap<Way, Guest>,
 }
 
 impl Net {
@@ -1276,6 +1278,7 @@ impl Desk {
             seen: HashMap::new(),
             dialing: HashSet::new(),
             dialled: HashMap::new(),
+            guests: HashMap::new(),
         });
         self.me.lanes.begin(code::key(&secret), &group);
         self.tell_of_me();
@@ -1291,15 +1294,15 @@ impl Desk {
         let Some(n) = &self.net else { return };
         let (me, port, run) = (self.me.clone(), door.port, Arc::downgrade(&n.lines));
         let waits = move || {
-            while let Some(s) = door.accept() {
+            while let Some((s, guest)) = door.accept() {
                 let (me, run) = (me.clone(), run.clone());
                 let _ = named("siren-link-answer", move || match begun(&s) {
                     Ok(lane::MAGIC) => {
-                        let _ = me.lanes.answer(s);
+                        let _ = me.lanes.answer(s, guest);
                     }
                     Ok(first) => me.post(move |d| {
                         if d.net.as_ref().is_some_and(|n| n.is(&run)) {
-                            d.open(s, first.into(), None);
+                            d.open(s, first.into(), None, Some(guest));
                         }
                     }),
                     // (it said nothing: no Siren)
@@ -1378,19 +1381,22 @@ impl Desk {
                 };
                 n.dialing.remove(&id);
                 if let Some((to, s)) = s {
-                    d.open(s, Vec::new(), Some(to));
+                    d.open(s, Vec::new(), Some(to), None);
                 }
             });
         };
         let _ = named("siren-link-dial", calls);
     }
 
-    /// `begun`: what was read of it already; `to`: where this device dialled.
-    fn open(&mut self, s: TcpStream, begun: Vec<u8>, to: Option<SocketAddr>) {
+    /// `begun`: what was read of it already; `to`: where this device dialled, `guest`: or who came.
+    fn open(&mut self, s: TcpStream, begun: Vec<u8>, to: Option<SocketAddr>, guest: Option<Guest>) {
         let Some(n) = &mut self.net else { return };
         self.last_way += 1;
         if let Some(to) = to {
             n.dialled.insert(self.last_way, to);
+        }
+        if let Some(g) = guest {
+            n.guests.insert(self.last_way, g);
         }
         let (way, me, lines) = (self.last_way, self.me.clone(), n.lines.clone());
         let say = move |said: Said| {
@@ -1406,6 +1412,7 @@ impl Desk {
                     Said::Closed => {
                         n.lines.close(way);
                         n.dialled.remove(&way);
+                        n.guests.remove(&way);
                         d.talk(|h, _| h.closed(way));
                     }
                 }
@@ -1436,6 +1443,10 @@ impl Desk {
                 }
                 Out::Peers => self.peers_changed(),
                 Out::NewWay(id) => {
+                    let way = self.hub.as_ref().and_then(|h| h.way_to(&id));
+                    if let Some(g) = way.and_then(|w| self.net.as_mut()?.guests.get_mut(&w)) {
+                        g.known();
+                    }
                     self.off.retain(|o| *o != id);
                     if self.off.is_empty() && self.problem.starts_with(CLOCK) {
                         self.problem.clear();

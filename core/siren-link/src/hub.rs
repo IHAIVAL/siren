@@ -1,17 +1,19 @@
 //! The group's talk, whatever carries it: who is there, sealing and opening every message, dropping what is not the
 //! group's or comes again. The carrier brings what came and carries out what [`Out`] says.
 //!
-//! A frame is the sender's device id (one byte of length, then the id) and the sealed box.
+//! A frame is the sender's device id (one byte of length, then the id) and the sealed box ([`crate::seal`]). Each side says
+//! `here` as its first word. When the other's has random bytes (`r`), that only tells this connection's keys: who is there
+//! counts once it is said again with them, for the first word may be one that somebody on the Wi-Fi recorded.
 
 use crate::acct;
 use crate::random;
-use crate::seal::{Replay, Seal, in_time};
+use crate::seal::{FIRST, Replay, Seal, Talk, in_time};
 use crate::wire::{
     ACCT, ACCT_DONE, ASK, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer,
     Piece, SONGS, STATE, Session, Stamp, TAKE, WANT, WATCH, WENT, valid_id,
 };
 use siren_text::json::{Object, Value, object};
-use siren_text::web::mime_base64;
+use siren_text::web::{base64, mime_base64};
 use siren_text::{take, units};
 use std::collections::HashSet;
 
@@ -37,8 +39,8 @@ pub enum Out {
     /// The way to this device is a new one, maybe in place of one that only this end still had: what it was told before may be
     /// forgotten there.
     NewWay(String),
-    /// This device of the group is not heard, its clock being so far (ms) ahead of this one's, or behind. Once for each, until
-    /// it is in reach.
+    /// This device of the group is not heard, its clock being so far (ms) ahead of this one's, or behind: one with an older
+    /// Siren, for the others the clocks don't matter. Once for each, until it is in reach.
     Clock(String, i64),
     Heard(Box<Heard>),
 }
@@ -134,6 +136,10 @@ pub enum Heard {
 
 struct Line {
     way: Way,
+    /// The random bytes of this side's first word.
+    mine: [u8; FIRST],
+    /// Once the other side's are known; none with an older Siren.
+    talk: Option<Talk>,
     peer: Option<Peer>,
     heard_at: i64,
 }
@@ -220,6 +226,8 @@ impl Hub {
     pub fn opened(&mut self, way: Way, now: i64) {
         self.lines.push(Line {
             way,
+            mine: random(),
+            talk: None,
             peer: None,
             heard_at: now,
         });
@@ -251,17 +259,30 @@ impl Hub {
         if !valid_id(from) || from == self.my_id {
             return None;
         }
-        let plain = self.seal.open(from, sealed)?;
+        let line = &mut self.lines[at];
+        let of_this_way = line.talk.is_some();
+        let plain = match &mut line.talk {
+            Some(t) => Some(t).filter(|t| t.other() == from)?.open(sealed)?,
+            None => self.seal.open(from, sealed)?,
+        };
         let o = object(&String::from_utf8_lossy(&plain)).ok()?;
-        let sent = o.long("ts", 0);
-        if !in_time(sent, now) {
-            self.other_time(way, from, sent - now);
-            return None;
+        let (kind, sent) = (o.text("k"), o.long("ts", 0));
+        if !of_this_way {
+            if kind == HERE && o.has("r") {
+                let theirs = mime_base64(&o.text("r")).and_then(|r| r.try_into().ok());
+                let theirs = theirs.filter(|_| line.peer.is_none())?;
+                line.talk = Some(self.seal.talk((&self.my_id, &line.mine), (from, &theirs)));
+                self.say(way, HERE, Object::new().put("p", self.me.json(now)), now);
+                return None;
+            }
+            if !in_time(sent, now) {
+                self.other_time(way, from, sent - now);
+                return None;
+            }
+            if !self.replay.fresh(o.long("mid", 0), sent, now) {
+                return None;
+            }
         }
-        if !self.replay.fresh(o.long("mid", 0), sent, now) {
-            return None;
-        }
-        let kind = o.text("k");
         if kind == HERE {
             let p = o.child("p").and_then(Peer::read).filter(|p| p.id == from)?;
             self.here(at, p, now);
@@ -477,13 +498,21 @@ impl Hub {
     }
 
     fn say(&mut self, way: Way, kind: &str, body: Object, now: i64) {
-        let said: Value = body
-            .put("k", kind)
-            .put("ts", now)
-            .put("mid", i64::from_le_bytes(random()))
-            .into();
+        let Some(line) = self.lines.iter_mut().find(|l| l.way == way) else {
+            return;
+        };
+        let body = body.put("k", kind).put("ts", now);
+        let sealed = match &mut line.talk {
+            Some(t) => t.seal(Value::from(body).written().as_bytes()),
+            None => {
+                // (every `here` to an older Siren has them too: a newer one that hears it again then knows better)
+                let said = body
+                    .put("mid", i64::from_le_bytes(random()))
+                    .put_if(kind == HERE, "r", base64(&line.mine));
+                self.seal.seal(&self.my_id, Value::from(said).written().as_bytes())
+            }
+        };
         let id = self.my_id.as_bytes();
-        let sealed = self.seal.seal(&self.my_id, said.written().as_bytes());
         let frame = [&[id.len() as u8], id, &sealed].concat();
         self.out.push(Out::Frame(way, frame));
     }
@@ -532,14 +561,14 @@ mod tests {
         let (mut a, mut b) = (hub("phonephone"), hub("tabtabtab1"));
         a.opened(WAY, NOW);
         b.opened(WAY, NOW + skew);
-        for f in frames(&mut b) {
-            a.received(WAY, &f, NOW);
+        loop {
+            let (of_a, of_b) = (frames(&mut a), frames(&mut b));
+            if of_a.is_empty() && of_b.is_empty() {
+                return (a, b);
+            }
+            of_b.iter().for_each(|f| a.received(WAY, f, NOW));
+            of_a.iter().for_each(|f| b.received(WAY, f, NOW + skew));
         }
-        for f in frames(&mut a) {
-            b.received(WAY, &f, NOW + skew);
-        }
-        b.out();
-        (a, b)
     }
 
     fn song(at_ms: i64) -> Session {
@@ -574,7 +603,7 @@ mod tests {
 
     #[test]
     fn a_place_is_as_old_as_it_was_when_it_was_sent() {
-        for skew in [0, 40_000, -40_000] {
+        for skew in [0, 40_000, -40_000, 86_400_000] {
             let (mut a, mut b) = two(skew);
             let now = NOW + skew + 250;
             for (at, there) in [

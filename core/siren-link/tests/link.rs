@@ -9,7 +9,7 @@ use siren_link::link::{
     ParcelState, Passing, QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, UNSURE_MS,
 };
 use siren_link::net::Carrier;
-use siren_link::seal::Seal;
+use siren_link::seal::{Seal, Talk};
 use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Syncing, Thing, Timing};
 use siren_link::wire::{Peer, Session, Song, Sounds, Stamp};
 use siren_link::{code, link, same_file};
@@ -49,6 +49,8 @@ struct World {
     devices: Mutex<Vec<Weak<Device>>>,
     /// The frames that went out, when a test wants to read them.
     kept: Mutex<Option<Vec<Vec<u8>>>>,
+    /// Reads every frame as it goes out.
+    tap: Mutex<Tap>,
     /// Whose remote each device is, as its app keeps it: that outlives the app.
     remembered: Mutex<BTreeMap<String, String>>,
 }
@@ -89,6 +91,8 @@ struct Device {
     searching: Mutex<()>,
     ways: Mutex<Vec<(Way, Weak<Device>)>>,
     awake: AtomicBool,
+    /// It is a Siren of before the connections had keys of their own.
+    older: AtomicBool,
     dir: Scratch,
     /// The files of its library, by the songs' ids.
     files: Mutex<BTreeMap<String, PathBuf>>,
@@ -469,6 +473,13 @@ impl Carrier for Of {
             .find(|(w, _)| *w == way)
             .map(|(_, d)| d.clone());
         if let Some(to) = to {
+            let older = |d: &Device| d.older.load(SeqCst);
+            let frame = if older(&d) || to.upgrade().is_some_and(|to| older(&to)) {
+                of_before(frame)
+            } else {
+                frame
+            };
+            d.world.tap.lock().unwrap().goes(way, &frame);
             if let Some(all) = &mut *d.world.kept.lock().unwrap() {
                 all.push(frame.clone());
             }
@@ -509,6 +520,7 @@ impl World {
             searching: Mutex::default(),
             ways: Mutex::default(),
             awake: AtomicBool::new(false),
+            older: AtomicBool::new(false),
             dir: Scratch::new(&format!("link_{id}")),
             connect: Mutex::default(),
             spotify_id: Mutex::default(),
@@ -1365,13 +1377,63 @@ fn a_song_tapped_on_a_remote_leaves_shuffle_and_repeat_as_they_are_there() {
 
 // ---- a queue longer than what goes in one message
 
-/// Who said it, and what.
-fn read(frame: &[u8]) -> (String, siren_golden::Value) {
-    let seal = Seal::new(&code::key(SECRET), &code::group(SECRET));
+fn seal() -> Seal {
+    Seal::new(&code::key(SECRET), &code::group(SECRET))
+}
+
+/// Who says it, and the sealed box.
+fn split(frame: &[u8]) -> (&str, &[u8]) {
     let (from, sealed) = frame[1..].split_at(usize::from(frame[0]));
-    let from = String::from_utf8(from.to_vec()).unwrap();
-    let text = String::from_utf8(seal.open(&from, sealed).unwrap()).unwrap();
-    (from, siren_golden::parse(&text))
+    (std::str::from_utf8(from).unwrap(), sealed)
+}
+
+/// A first word as a Siren of before says it, or hears it: without the random bytes, which it knows nothing of.
+fn of_before(frame: Vec<u8>) -> Vec<u8> {
+    let (from, sealed) = split(&frame);
+    let said = String::from_utf8(seal().open(from, sealed).expect("sealed as before")).unwrap();
+    let mut said = siren_golden::parse(&said);
+    said.as_object_mut().unwrap().remove("r");
+    let sealed = seal().seal(from, said.to_string().as_bytes());
+    [&[from.len() as u8], from.as_bytes(), &sealed].concat()
+}
+
+/// What a device of the group hears that hears every word from its connection's first on.
+#[derive(Default)]
+struct Tap {
+    /// By the way: each side's id and the random bytes it began with.
+    begun: BTreeMap<Way, Vec<(String, [u8; 16])>>,
+    /// By the way and who says it.
+    talks: BTreeMap<(Way, String), Talk>,
+    said: BTreeMap<Vec<u8>, siren_golden::Value>,
+}
+
+impl Tap {
+    fn goes(&mut self, way: Way, frame: &[u8]) {
+        let (from, sealed) = split(frame);
+        let begun = self.begun.entry(way).or_default();
+        let plain = if begun.len() == 2 {
+            let this_side = usize::from(begun[1].0 == from);
+            let [(other, theirs), (me, mine)] = [&begun[this_side], &begun[1 - this_side]];
+            let talk = self.talks.entry((way, from.to_owned()));
+            talk.or_insert_with(|| seal().talk((me, mine), (other, theirs)))
+                .open(sealed)
+        } else {
+            seal().open(from, sealed)
+        };
+        let said = siren_golden::parse(&String::from_utf8(plain.expect("the group's word")).unwrap());
+        if begun.len() < 2
+            && let Some(r) = said["r"].as_str()
+        {
+            let r = siren_text::web::mime_base64(r).unwrap();
+            begun.push((from.to_owned(), r.try_into().unwrap()));
+        }
+        self.said.insert(frame.to_vec(), said);
+    }
+}
+
+/// Who said it, and what.
+fn read(w: &World, frame: &[u8]) -> (String, siren_golden::Value) {
+    (split(frame).0.to_owned(), w.tap.lock().unwrap().said[frame].clone())
 }
 
 /// The words of this kind that were said meanwhile, by whom.
@@ -1379,14 +1441,14 @@ fn words(w: &World, kind: &str, f: impl FnOnce()) -> Vec<(String, siren_golden::
     *w.kept.lock().unwrap() = Some(Vec::new());
     f();
     let all = w.kept.lock().unwrap().take().unwrap();
-    all.iter().map(|f| read(f)).filter(|(_, m)| m["k"] == kind).collect()
+    all.iter().map(|f| read(w, f)).filter(|(_, m)| m["k"] == kind).collect()
 }
 
 /// What is on its way arrives, until a word of this kind would be the next to.
 fn arrives_until(w: &World, kind: &str) {
     let end = Instant::now() + Duration::from_secs(20);
     while Instant::now() < end {
-        let next = w.frames.lock().unwrap().front().map(|f| read(&f.2).1["k"] == kind);
+        let next = w.frames.lock().unwrap().front().map(|f| read(w, &f.2).1["k"] == kind);
         match next {
             Some(true) => return,
             Some(false) => one_arrives(w),
@@ -1558,6 +1620,7 @@ struct Old {
 impl Old {
     fn of(w: &Arc<World>, a: &Arc<Device>) -> Self {
         let device = w.device("oldoldold1", "Old");
+        device.older.store(true, SeqCst);
         let way = w.ways.fetch_add(1, SeqCst) as Way;
         a.ways.lock().unwrap().push((way, Arc::downgrade(&device)));
         let hub = Hub::new(&device.id, Seal::new(&code::key(SECRET), &code::group(SECRET)));
@@ -1589,7 +1652,7 @@ impl Old {
             }
             for o in said {
                 match o {
-                    Out::Frame(_, f) => a.link().received(self.way, f),
+                    Out::Frame(_, f) => a.link().received(self.way, of_before(f)),
                     Out::Heard(h) => heard.push(*h),
                     _ => {}
                 }
@@ -2076,8 +2139,10 @@ fn a_queue_still_on_its_way_goes_on_whole() {
         arrives_until(&w, "q");
         if gone {
             // (the one that has the rest does not come back)
+            // (nor does anything on its way from or to it)
+            let its: Vec<Way> = a.ways.lock().unwrap().iter().map(|(way, _)| *way).collect();
             w.cut(&a);
-            w.frames.lock().unwrap().clear();
+            w.frames.lock().unwrap().retain(|(_, way, _)| !its.contains(way));
             b.link().hand(b.peer(&c.id));
             assert!(b.link().now().busy);
             w.pass(link::REST_MS - 100, &[&b, &c]);
@@ -2975,6 +3040,8 @@ fn a_device_that_went_is_looked_for_and_then_not_to_be_found() {
 fn a_device_whose_clock_is_two_minutes_off_is_named_as_the_problem() {
     let w = Arc::<World>::default();
     let (a, b) = (w.device("phonephone", "S20"), w.device("tabtabtab1", "탭 S10+"));
+    // (one of before; the others' clocks don't matter)
+    b.older.store(true, SeqCst);
     b.skew.store(120_000, SeqCst);
     w.wire(&a, &b);
     assert!(a.link().now().peers.is_empty() && b.link().now().peers.is_empty());
@@ -2989,6 +3056,134 @@ fn a_device_whose_clock_is_two_minutes_off_is_named_as_the_problem() {
     assert_eq!(a.peer("tabtabtab1").name, "탭 S10+");
     assert_eq!([a.link().now().problem, b.link().now().problem], ["", ""]);
     assert!(a.link().now().other_time.is_empty());
+}
+
+/// User's spec 01-02 §8.4: no clock decides whether two devices can talk.
+#[test]
+fn two_devices_a_day_apart_in_their_clocks_talk() {
+    for skew in [86_400_000, -86_400_000] {
+        let w = Arc::<World>::default();
+        let (a, b) = (w.device("phonephone", "S20"), w.device("tabtabtab1", "탭 S10+"));
+        b.skew.store(skew, SeqCst);
+        w.wire(&a, &b);
+        for (d, other) in [(&a, &b), (&b, &a)] {
+            let now = d.link().now();
+            assert_eq!(
+                (d.peer(&other.id).name, &*now.problem, now.other_time),
+                (other.name.clone(), "", vec![])
+            );
+        }
+        handed(&w, &a, &b);
+        w.pass(37_000, &[&a, &b]);
+        let clock = w.ms.load(SeqCst);
+        let [here, there] = [&a, &b].map(|d| d.store.with(|s| s.playback.position_at(clock)));
+        assert!(
+            (there - here).abs() <= 1_500 && there >= 30_000,
+            "{skew}: {here}, {there}"
+        );
+        // and a button there
+        a.link().far(Far::Toggle);
+        w.pump();
+        assert!(!b.store.get().playback.playing);
+    }
+}
+
+/// What `a` said to `b`, recorded on the Wi-Fi from the first word on, is said to `c` by somebody else.
+fn said_again(w: &Arc<World>, a: &Arc<Device>, b: &Arc<Device>, c: &Arc<Device>) {
+    let of_a = |f: &Vec<u8>| split(f).0 == a.id;
+    *w.kept.lock().unwrap() = Some(Vec::new());
+    w.wire(a, b);
+    a.plays("abcdefghijk", "Idol", true);
+    a.link().hand(a.peer(&b.id));
+    w.pump();
+    let all = w.kept.lock().unwrap().take().unwrap();
+    // (`c` has a way of its own, to nobody it knows)
+    c.allowed.store(true, SeqCst);
+    *c.secret.lock().unwrap() = None;
+    c.link().carry(Arc::new(Of(Arc::downgrade(c))), SECRET.to_vec());
+    let way = w.ways.fetch_add(1, SeqCst) as Way;
+    c.link().opened(way);
+    for f in all.into_iter().filter(of_a) {
+        c.link().received(way, f);
+    }
+    w.works();
+}
+
+/// The same: a recorded word is good for the connection it was said on and for no other, and who sends it again is not taken
+/// for the device that said it.
+#[test]
+fn a_word_of_another_connection_is_not_taken() {
+    let w = Arc::<World>::default();
+    let [a, b, c] = [
+        ("phonephone", "S20"),
+        ("tabtabtab1", "탭 S10+"),
+        ("foldfold12", "Z Fold6"),
+    ]
+    .map(|(i, n)| w.device(i, n));
+    said_again(&w, &a, &b, &c);
+    assert!(c.link().now().peers.is_empty() && c.log().is_empty());
+
+    // nor by the one it was said to, which goes on with the device itself
+    let button = words_of(&w, || a.link().far(Far::Toggle));
+    w.pump();
+    let playing = || b.store.get().playback.playing;
+    let before = playing();
+    b.link().received(a.way_of(&b), button.clone());
+    assert_eq!(playing(), before, "nor twice on its own");
+    let mut changed = button.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    b.link().received(a.way_of(&b), changed);
+    a.link().far(Far::Toggle);
+    w.pump();
+    assert_ne!(playing(), before, "and what comes in between breaks nothing");
+}
+
+/// The same with a Siren that gives its connections no keys of their own: its clock counts, and a word of it is good for a
+/// minute (docs/LINK_SECURITY.md).
+#[test]
+fn an_older_siren_is_heard_by_the_clock_as_before() {
+    for (skew, heard) in [
+        (0, true),
+        (40_000, true),
+        (-40_000, true),
+        (61_000, false),
+        (-61_000, false),
+    ] {
+        let w = Arc::<World>::default();
+        let (a, b) = (w.device("phonephone", "S20"), w.device("tabtabtab1", "탭 S10+"));
+        b.older.store(true, SeqCst);
+        b.skew.store(skew, SeqCst);
+        w.wire(&a, &b);
+        assert_eq!([&a, &b].map(|d| d.link().now().peers.len() == 1), [heard; 2], "{skew}");
+        if heard {
+            handed(&w, &a, &b);
+            let button = words_of(&w, || a.link().far(Far::Toggle));
+            w.pump();
+            let now = b.store.get().playback.playing;
+            b.link().received(a.way_of(&b), button);
+            assert_eq!(b.store.get().playback.playing, now, "not twice");
+        }
+    }
+    // what is not so with the keys of each connection: for that minute a third device takes a recorded word
+    let w = Arc::<World>::default();
+    let [a, b, c] = [
+        ("phonephone", "S20"),
+        ("tabtabtab1", "탭 S10+"),
+        ("foldfold12", "Z Fold6"),
+    ]
+    .map(|(i, n)| w.device(i, n));
+    for d in [&a, &b, &c] {
+        d.older.store(true, SeqCst);
+    }
+    said_again(&w, &a, &b, &c);
+    assert_eq!(c.peer(&a.id).name, "S20");
+}
+
+/// The first frame that goes out.
+fn words_of(w: &World, f: impl FnOnce()) -> Vec<u8> {
+    *w.kept.lock().unwrap() = Some(Vec::new());
+    f();
+    w.kept.lock().unwrap().take().unwrap().remove(0)
 }
 
 #[test]
@@ -3921,6 +4116,53 @@ fn a_stranger_on_the_wifi_gets_nothing() {
     assert!(b.log().is_empty(), "nothing was looked up");
 }
 
+/// Who dials and says nothing takes one of sixteen places, for ten seconds; the devices of the group go on with each other.
+#[test]
+fn strangers_that_say_nothing_stop_nobody() {
+    use std::io::Read;
+    let w = Arc::<World>::default();
+    let [a, b] = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    b.plays_phone();
+    a.until("its song is told", |a| !a.peer(&b.id).title.is_empty());
+    let port = {
+        let all = w.announced.lock().unwrap();
+        all.iter().find(|x| x.1.ends_with("bbbbbbbb2")).unwrap().2
+    };
+    let dials = || {
+        let s = std::net::TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+        s
+    };
+    let inside: Vec<_> = (0..16).map(|_| dials()).collect();
+    let waits = |r: std::io::Result<usize>| {
+        use std::io::ErrorKind::{TimedOut, WouldBlock};
+        r.is_err_and(|e| matches!(e.kind(), WouldBlock | TimedOut))
+    };
+    assert!(!waits(dials().read(&mut [0])), "hung up on");
+    a.link().attach(a.peer(&b.id));
+    a.until("its remote", |a| a.link().is_remote());
+    a.link().far(Far::Toggle);
+    b.until("the button", |b| !b.store.get().playback.playing);
+    assert!(waits((&inside[0]).read(&mut [0])), "and the sixteen wait");
+}
+
+/// 새 그룹 만들기: what the way out of the group is for a device that was lost.
+#[test]
+fn a_device_left_in_the_old_group_hears_nothing_of_the_new_one() {
+    let w = Arc::<World>::default();
+    let [a, b] = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    a.link().new_group();
+    let gone = |d: &Device| d.link().now().peers.is_empty();
+    a.until("alone", |a| gone(a) && a.link().now().running);
+    b.until("alone", gone);
+    discover_all(&w, Service::Siren, &[&a, &b]);
+    for _ in 0..200 {
+        w.works();
+    }
+    assert!(gone(&a) && gone(&b));
+    assert_eq!(a.link().now().problem, "");
+}
+
 #[test]
 fn a_song_file_handed_over_plays_from_the_device_that_has_it() {
     let w = Arc::<World>::default();
@@ -4343,9 +4585,7 @@ fn a_device_that_says_nothing_of_what_it_got_leaves_it_open() {
 /// What the group's other devices can hear of it, with the group's own key: every word on its way, opened.
 #[test]
 fn the_group_hears_the_exchange_and_not_what_is_in_it() {
-    use siren_link::{code, seal::Seal};
     let (w, a, b, c) = three();
-    let seal = Seal::new(&code::key(SECRET), &code::group(SECRET));
     a.link().pass_on(b"MARK of a token".to_vec());
     w.pump();
     b.link().take_over(&shown(&a));
@@ -4358,9 +4598,7 @@ fn the_group_hears_the_exchange_and_not_what_is_in_it() {
         }
         let now: Vec<Frame> = w.frames.lock().unwrap().drain(..).collect();
         for (to, way, f) in now {
-            let n = usize::from(f[0]);
-            let from = std::str::from_utf8(&f[1..=n]).unwrap();
-            heard += &String::from_utf8(seal.open(from, &f[1 + n..]).unwrap()).unwrap();
+            heard += &read(&w, &f).1.to_string();
             to.upgrade().unwrap().link().received(way, f);
         }
         std::thread::sleep(Duration::from_millis(1));

@@ -466,6 +466,8 @@ impl Talk {
                 let o = m.as_object_mut().unwrap();
                 o.remove("ts");
                 o.remove("mid");
+                // (random bytes, which the old link sends none of)
+                o.remove("r");
                 json!(["sent", name(w), m])
             }
             Out::Close(w) => json!(["close", name(w)]),

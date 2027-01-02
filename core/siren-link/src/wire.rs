@@ -4,6 +4,7 @@
 //!  - `here`  who this device is and what it plays now ([`Peer`]): on connecting, and when it changes. With `sounds`, what its
 //!    own Spotify player gets its song in, for a device that sees that player on Spotify Connect, where nobody tells it; and
 //!    with `plays`, what that player does with the account's playback, so that such a device need not ask Spotify.
+//!    The first on a connection has `r`, random bytes for that connection's keys ([`crate::hub`]).
 //!  - `take`  "play this here": a [`Session`]; `back` when it answers a give-back; `hid` the hand-over's id, `watch` whether
 //!    the sender becomes this device's remote.
 //!  - `got`   "I have hand-over `hid`": the sender stops at once.
