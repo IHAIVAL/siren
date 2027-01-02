@@ -38,6 +38,8 @@ data class SignalFacts(
     val wired: List<Wired> = emptyList(),
     /** The USB audio devices plugged in, by the ids and names they carry themselves (no serial number). */
     val usb: List<String> = emptyList(),
+    /** What came of the bit-perfect test, by device ([ExactTest]). */
+    val exact: List<ExactTest.Result> = emptyList(),
     /** What Android says apps may play without its mixer, on the output the sound goes to. Null: not asked. */
     val direct: List<String>? = null,
     val sdk: Int = 0,
@@ -102,6 +104,9 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
         const val ANDROID_14 = 34
 
         fun of(f: SignalFacts, text: (Int, Array<out Any>) -> String): SignalPath = Words(f, text).run { SignalPath(head(), steps(), f.wired.map(::diagnosis)) }
+
+        /** What is said of the bit-perfect test ([ExactTest]): the verdict first, then what it rests on. */
+        fun exact(r: ExactTest.Result, text: (Int, Array<out Any>) -> String): List<Step> = Words(SignalFacts(), text).exact(r)
 
         fun hz(v: Int): String = figure(v) + "kHz"
         private fun figure(v: Int): String = BigDecimal(v).movePointLeft(3).stripTrailingZeros().toPlainString()
@@ -187,7 +192,28 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
                 }
                 w.chosen?.let { append("  chosen now: ${it.hz} Hz ${encoding(it.encoding)}${if (it.exact) ", bit-perfect" else ""}\n") }
             }
+            if (f.exact.isEmpty() && f.wired.any { ExactTest.formats(it).isNotEmpty() }) append("bit-perfect test: not run\n")
+            f.exact.forEach { append(tested(it)) }
         }.trimEnd()
+
+        private fun tested(r: ExactTest.Result): String = buildString {
+            append("bit-perfect test: ").append(r.name.ifEmpty { "no name" }).append(", asked for whether offered or not\n")
+            for (s in r.seen) {
+                append("  ${s.want.hz} Hz ${encoding(s.want.encoding)}: ").append(if (s.accepted) "accepted" else "refused")
+                if (s.accepted) append(when {
+                    !s.ran -> ", no sound went through"
+                    s.opened == null -> ", what Android opened is not known"
+                    else -> ", Android opened ${s.opened.hz} Hz ${encoding(s.opened.encoding)}, ${s.opened.channels} ch"
+                })
+                append(if (s.trouble.isEmpty()) "" else ", ${s.trouble}").append('\n')
+            }
+            if (r.left.isNotEmpty()) append("  not asked about: ").append(r.left.joinToString(", ") { "${it.hz} Hz ${encoding(it.encoding)}" }).append('\n')
+            val t = r.tone
+            append("  tone: ").append(if (t == null) "not played" else "${t.offer.hz} Hz ${encoding(t.offer.encoding)}, ${(20 * log10(ExactTest.LEVEL)).roundToInt()} dB, ${t.ms} ms played" +
+                (t.stopped?.let { ", stopped: ${it.said}" } ?: "") + ", volume ${t.volume.joinToString(" > ")} of ${t.max}").append('\n')
+            if (t != null) append("  volume keys changed the tone: ").append(r.heard?.said ?: "not answered").append('\n')
+            append("  ordinary output back: ").append(if (r.back) "yes" else "no").append('\n')
+        }
 
         private fun encoding(e: Int): String = when (e) {
             AudioFormat.ENCODING_PCM_16BIT -> "16"
@@ -349,6 +375,43 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
             val top = listOf(w.rates.maxOrNull()?.let(::hz).orEmpty(), w.encodings.maxOfOrNull { bits(it) }?.takeIf { it > 0 }?.let { "${it}bit" }.orEmpty())
                 .filter { it.isNotEmpty() }.joinToString(" / ")
             return if (top.isEmpty()) "" else t(R.string.sig_up_to, top)
+        }
+
+        /**
+         * Only what is known: the request's answer and the output's rate and format are Android's word, whether the volume
+         * still counts is the user's. Both together make it likely, no more; the way inside the phone is not seen.
+         */
+        fun exact(r: ExactTest.Result): List<Step> {
+            fun h(mark: Mark, title: Int, note: Int) = Step(mark, "", t(title), t(note))
+            val tone = r.tone
+            val s = r.shown
+            val moved = tone != null && tone.volume.distinct().size > 1
+            val head = when {
+                s == null -> h(Mark.UNSEEN, R.string.sig_xt_open, R.string.sig_xt_cut_note)
+                !s.accepted -> h(Mark.NO, R.string.sig_xt_refused, R.string.sig_xt_refused_note)
+                !s.ran -> h(Mark.NO, R.string.sig_xt_refused, R.string.sig_xt_silent_note)
+                r.heard == ExactTest.Heard.CHANGED -> h(Mark.CHANGED, R.string.sig_xt_volume, R.string.sig_xt_volume_note)
+                s.opened != null && !s.asAsked -> h(Mark.CHANGED, R.string.sig_xt_other, R.string.sig_xt_other_note)
+                tone == null -> h(Mark.UNSEEN, R.string.sig_xt_open, R.string.sig_xt_cut_note)
+                r.heard == null -> h(Mark.UNSEEN, R.string.sig_xt_open, R.string.sig_xt_answer_note)
+                r.heard == ExactTest.Heard.NOTHING -> h(Mark.UNSEEN, R.string.sig_xt_open, R.string.sig_xt_nothing_note)
+                !moved -> h(Mark.UNSEEN, R.string.sig_xt_open, R.string.sig_xt_still_note)
+                s.opened == null -> h(Mark.UNSEEN, R.string.sig_xt_open, R.string.sig_xt_unread_note)
+                else -> h(Mark.PART, R.string.sig_xt_likely, R.string.sig_xt_likely_note)
+            }
+            val taken = r.seen.filter { it.accepted }
+            val rows = ArrayList<Step>()
+            rows += head
+            if (s != null) rows += Step(if (taken.isEmpty()) Mark.NO else Mark.OK, t(R.string.sig_xt_asked), t(R.string.sig_xt_taken, r.seen.size, taken.size), formats(taken.map { it.want }))
+            if (s != null && s.ran) rows += s.want.let { format(it.hz, it.encoding) }.let { w ->
+                Step(if (s.opened == null) Mark.UNSEEN else if (s.asAsked) Mark.OK else Mark.CHANGED, t(R.string.sig_android),
+                    s.opened?.let { t(R.string.sig_android_opened, opened(it)) } ?: t(R.string.sig_not_known), t(R.string.sig_xt_want, w))
+            }
+            // (the word for a tone that did not get to its end; what the volume did is nobody's to guess)
+            if (tone != null) rows += Step(if (tone.stopped == null) Mark.OK else Mark.CHANGED, t(R.string.sig_xt_tone),
+                t(if (tone.stopped == null) R.string.sig_xt_tone_whole else R.string.sig_xt_tone_cut), t(R.string.sig_xt_steps, tone.volume.joinToString(" → "), tone.max))
+            if (!r.back) rows += Step(Mark.FAIL, t(R.string.sig_xt_back), t(R.string.sig_xt_back_not), t(R.string.sig_xt_back_note))
+            return rows
         }
 
         fun diagnosis(w: SignalFacts.Wired): Diagnosis {

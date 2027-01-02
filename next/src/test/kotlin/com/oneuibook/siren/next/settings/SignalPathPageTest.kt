@@ -25,6 +25,7 @@ import com.oneuibook.siren.next.browse.Fixtures
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.output.ExactTest
 import com.oneuibook.siren.next.output.FakeWired
 import com.oneuibook.siren.next.output.HardwareOut
 import com.oneuibook.siren.next.output.SignalFacts
@@ -173,6 +174,66 @@ class SignalPathPageTest {
         if (act.getString(R.string.sig_none) !in t) Thread.getAllStackTraces().forEach { (th, at) -> println("SIGDUMP ${th.name} ${th.state} <- ${at.take(16).joinToString(" < ")}") }
         assertTrue("$t", act.getString(R.string.sig_none) in t && act.getString(R.string.sig_wired_empty) in t)
         assertFalse("no steps without a song", act.getString(R.string.sig_steps) in t)
+    }
+
+    // ---------------------------------------------------------------- the bit-perfect test (docs/WIRED_LOSSLESS_PLAN.md 14)
+
+    private val quiet = SignalFacts(volume = SignalFacts.Volume(9, 15, -14.2f), mixerHz = 48_000, out = Out(Kind.USB, "USB-C DAC", id = 7), wired = listOf(offered), sdk = 36, android = "16")
+    private val first = Offer(44_100, AudioFormat.ENCODING_PCM_32BIT, 2, true)
+    private val tested = ExactTest.Result(7, "USB-C DAC", ExactTest.formats(offered).map { ExactTest.Seen(it, true, true, SignalFacts.Opened(it.hz, it.encoding, 2)) },
+        tone = ExactTest.Tone(first, 2000, listOf(11, 10, 9), 15), heard = ExactTest.Heard.SAME)
+    private fun button(act: ComponentActivity, text: String): SemanticsNode? {
+        var n: SemanticsNode? = nodes(act).first { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == text } == true }
+        while (n != null && n.config.getOrNull(SemanticsActions.OnClick) == null) n = n.parent
+        return n
+    }
+
+    @Config(qualifiers = "ko-w411dp-h1500dp-420dpi")
+    @Test fun theTestSaysFirstToTakeTheHeadphonesOff() = page("signal_path", quiet, "exact_test") { act, t ->
+        val (ears, play) = listOf(R.string.sig_xt_ears, R.string.sig_xt_play).map(act::getString)
+        assertTrue("$t", ears in t && t.indexOf(ears) < t.indexOf(play) && act.getString(R.string.sig_xt_ask) !in t)
+        assertTrue(button(act, play) != null)
+    }
+
+    @Config(qualifiers = "ko-w411dp-h1700dp-420dpi")
+    @Test fun whatCameOfTheTest() = page("signal_path", quiet.copy(exact = listOf(tested)), "exact_likely") { act, t ->
+        for (s in listOf(R.string.sig_xt_likely, R.string.sig_xt_ask, R.string.sig_xt_same, R.string.sig_xt_nothing)) assertTrue("${act.getString(s)} in $t", act.getString(s) in t)
+        press(act, act.getString(R.string.sig_copy))
+        val clip = act.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
+        assertTrue(clip, "bit-perfect test: USB-C DAC" in clip && "volume keys changed the tone: no" in clip)
+    }
+
+    @Config(qualifiers = "ko-w411dp-h1700dp-420dpi")
+    @Test fun theTestRefusedByAndroid() = page("signal_path", quiet.copy(exact = listOf(tested.copy(seen = tested.seen.map { ExactTest.Seen(it.want, false) }, tone = null, heard = null))), "exact_refused", dark = false) { act, t ->
+        assertTrue("$t", act.getString(R.string.sig_xt_refused) in t && act.getString(R.string.sig_xt_ask) !in t)
+    }
+
+    @Config(qualifiers = "en-w411dp-h1700dp-420dpi")
+    @Test fun theTestInEnglish() = page("signal_path", quiet.copy(exact = listOf(tested.copy(heard = null))), "exact_en") { act, t -> assertTrue("$t", act.getString(R.string.sig_xt_answer_note) in t) }
+
+    @Config(qualifiers = "ja-w411dp-h1700dp-420dpi")
+    @Test fun theTestInJapanese() = page("signal_path", quiet.copy(exact = listOf(tested.copy(heard = ExactTest.Heard.CHANGED, back = false))), "exact_ja") { act, t ->
+        assertTrue("$t", act.getString(R.string.sig_xt_volume) in t && act.getString(R.string.sig_xt_back_not) in t)
+    }
+
+    /** Sound that goes elsewhere, a song playing here, or nothing to ask of: no button to press, and said why. */
+    @Config(qualifiers = "ko-w411dp-h1500dp-420dpi")
+    @Test fun whereTheTestCannotRun() {
+        page("signal_path", quiet.copy(out = Out())) { act, t ->
+            assertTrue("$t", act.getString(R.string.sig_xt_elsewhere) in t)
+            assertEquals(null, button(act, act.getString(R.string.sig_xt_play)))
+        }
+        val app = org.robolectric.RuntimeEnvironment.getApplication() as com.oneuibook.siren.next.SirenApp
+        val was = app.store.value
+        app.store.update { it.copy(playback = it.playback.copy(playing = true)) }
+        try {
+            page("signal_path", quiet) { act, t ->
+                assertTrue("$t", act.getString(R.string.sig_xt_busy) in t)
+                assertEquals(null, button(act, act.getString(R.string.sig_xt_play)))
+            }
+        } finally { app.store.update { was } }
+        for (f in listOf(quiet.copy(wired = emptyList()), quiet.copy(wired = listOf(takes.copy(offers = null))), quiet.copy(sdk = 33)))
+            page("signal_path", f) { act, t -> assertFalse("$t", act.getString(R.string.sig_xt) in t) }
     }
 
     // ---------------------------------------------------------------- 유선 무손실 (docs/WIRED_LOSSLESS_PLAN.md 13.3)

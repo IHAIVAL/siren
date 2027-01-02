@@ -2,6 +2,23 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 비트 퍼펙트 시험: 목록에 없어도 요청해 보고 작은 음으로 확인 (2027-01-02, 브랜치 `claude/project-thread-wyblas`, `awcdnj` `c9dba18bf` 위, 27.0102.3 다음 빌드용)
+
+사용자 22:31 KST "QCC 프로면 비트퍼펙트 되야할텐데", 22:36 "여타앱들 비트 퍼펙트 구현 재탐색". 조사(`/mnt/project-files/wired-lossless/BITPERFECT_RESEARCH_270102.md`)의 1단계만, 코디네이터의 결정. 새 라이브러리, 권한 없음. **실기기에서 소리를 낸 적 없음.** 설계와 안전 규칙은 `docs/WIRED_LOSSLESS_PLAN.md` 14절.
+
+- 설정 > 소리 > 신호 경로 확인에 "비트 퍼펙트 시험"이 생김(Android 14 이상, USB 기기를 꽂았을 때만). 누르면 휴대폰이 내주는 목록에 없어도 비트 퍼펙트 출력을 요청하고, -40dB 음을 2초 냄. 그다음 나머지 형식(로듐 15개, QCC 동글 6개)을 소리 없이 물어봄.
+- 곡은 이 방식으로 재생하지 않음. 곡이 시작되면 시험이 먼저 끝나고 출력이 돌아온 뒤에 곡이 열림(`SongOut.mode`, `LocalVoice.start`가 `ExactTest.end`를 부름). 유선 무손실은 시험 동안 비켜 있다가 다음 곡에서 다시 요청함.
+- 화면과 복사한 글: 형식마다 받았는지와 Android가 실제로 연 값, 시험음이 어디까지 났는지, 그동안의 볼륨 단계, 사용자의 대답, 출력이 돌아왔는지. 두 기기의 결과가 한 번 복사에 같이 들어감.
+- 코드: `output/ExactTest.kt`, `settings/ExactTestRows.kt`(새 파일), `WiredLossless.lend`·`Phone.force`, `SongOut.aside`, `HardwareOut.Ask.encoding`, `SignalPath.exact`와 `report`의 줄.
+- 테스트: `ExactTestTest` 20개, `SongVoiceTest` 1개(곡이 시험이 끝나기를 기다림), `SignalPathPageTest` 6개(세 언어 그림 `signal_exact_*.png`). `FakeWired`에 `force`가 늘었음. 지우거나 약하게 한 테스트 없음.
+- 확인: 휴대폰 단위 테스트 전체 3165개(새 테스트 하나가 시험 쪽 실수로 실패, 고치고 그 클래스만 다시 돌려 통과). 동작 테스트(`behaviourDebugUnitTest`)와 `check…MethodSizes`는 돌리지 않음. PC판은 이 파일들을 쓰지 않아 빌드하지 않음.
+
+[실기기] (폴드 울트라. 이어폰은 귀에서 떼고. 로듐과 QCC Dongle Pro에서 각각)
+- [ ] 재생을 멈추고 신호 경로 확인 > "작은 시험음 재생". 음이 나는 2초 동안 볼륨 줄이기 키를 누르고, 질문에 대답
+- [ ] 두 기기 모두 한 뒤 "결과 복사"로 한 번 보내기
+- [ ] 시험 바로 뒤에 곡을 틀기: 전처럼 나오고 볼륨 키가 듣는지, 유선 무손실을 켰으면 배지가 붙는지
+- [ ] 시험음이 나는 중에 화면을 나가기: 바로 멈추는지
+
 ## 파일이 없는 기기에서 공용 플레이리스트의 곡 재생 (2027-01-02, 브랜치 `claude/project-thread-c6dw6j`, 27.0102.2 다음 빌드용)
 
 사용자 20:36 KST "파일을 가지고 있는 폰에서 틀때는 보내기도 되는데", "애초에 탭에서도 안 처됨", "본체에서도 안처된다고". 새 라이브러리, 권한, 링크의 새 낱말 없음. 새 문자열 하나(`link_song_failed`). **실기기에서 본 적 없음.** 두 기기 모두 새 빌드여야 함(PC 포함).

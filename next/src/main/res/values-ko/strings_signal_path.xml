@@ -105,7 +105,7 @@
     <string name="sig_row_takes_note">꽂은 기기에서 읽은 값</string>
 
     <string name="sig_copy">결과 복사</string>
-    <string name="sig_copy_without">이 화면은 보기만 하고 재생, 음량, 출력을 바꾸지 않습니다. 복사한 글에는 곡 이름과 계정이 들어가지 않고, 꽂은 USB 기기의 제품 이름은 들어갑니다.</string>
+    <string name="sig_copy_without">비트 퍼펙트 시험을 누를 때 말고는 재생, 음량, 출력을 바꾸지 않습니다. 복사한 글에는 곡 이름과 계정이 들어가지 않고, 꽂은 USB 기기의 제품 이름은 들어갑니다.</string>
     <string name="sig_note">초록과 노랑은 곡, 설정, Android에서 직접 읽은 값입니다.</string>
 
     <!-- 유선 무손실 (13.3): the switch in Settings > 소리, the quality line's capsule, and what the page says of it -->
@@ -135,4 +135,47 @@
     <string name="sig_wl_asked_note">요청 %1$s. 곡과 같은 속도, 다른 앱 소리와 섞일 수 있음</string>
     <string name="sig_wired_rates_on_note">%1$s은 여기 꽂은 기기를 44.1kHz를 포함해 곡의 속도에 맞춰 열 수 있습니다. 유선 무손실이 켜져 있어 내 기기와 음악 서버의 곡을 이렇게 엽니다.</string>
     <string name="sig_wired_rates_on_note_spotify">%1$s은 여기 꽂은 기기를 44.1kHz를 포함해 곡의 속도에 맞춰 열 수 있습니다. 유선 무손실이 켜져 있어 내 기기와 음악 서버의 곡, Spotify 무손실을 이렇게 엽니다.</string>
+
+    <!-- the bit-perfect test (14): a quiet tone through an output asked for though the phone does not offer it -->
+    <string name="sig_xt">비트 퍼펙트 시험</string>
+    <string name="sig_xt_ears">먼저 이어폰이나 헤드폰을 귀에서 떼세요</string>
+    <string name="sig_xt_ears_note">비트 퍼펙트로 열리면 볼륨 키가 듣지 않을 수 있습니다. 누르면 아주 작은 음이 2초쯤 납니다. 그동안 볼륨 줄이기 키를 눌러 소리가 작아지는지 들어 보세요.</string>
+    <string name="sig_xt_play">작은 시험음 재생</string>
+    <string name="sig_xt_stop">멈추기</string>
+    <string name="sig_xt_opening">여는 중</string>
+    <string name="sig_xt_sounds">시험음 재생 중. 볼륨 줄이기 키를 눌러 보세요</string>
+    <string name="sig_xt_rest">소리 없이 다른 형식도 확인하는 중</string>
+    <string name="sig_xt_busy">재생을 멈춘 뒤에 누를 수 있습니다</string>
+    <string name="sig_xt_elsewhere">소리가 이 USB 기기로 나갈 때만 누를 수 있습니다</string>
+    <string name="sig_xt_again">다른 소리가 나고 있어 열지 않았습니다. 다시 눌러 보세요</string>
+    <string name="sig_xt_ask">볼륨 키를 누르니 시험음 크기가 달라졌나요?</string>
+    <string name="sig_xt_same">그대로</string>
+    <string name="sig_xt_changed">달라짐</string>
+    <string name="sig_xt_nothing">안 들림</string>
+    <string name="sig_xt_open">아직 알 수 없음</string>
+    <string name="sig_xt_cut_note">시험음이 나기 전에 멈췄습니다.</string>
+    <string name="sig_xt_answer_note">아래 질문에 답하면 결과가 나옵니다.</string>
+    <string name="sig_xt_nothing_note">볼륨은 그대로 두고 조금 가까이에서 다시 눌러 보세요.</string>
+    <string name="sig_xt_still_note">음이 나는 동안 휴대폰 볼륨이 움직이지 않았습니다. 다시 누르고 볼륨 줄이기 키를 눌러 보세요.</string>
+    <string name="sig_xt_unread_note">볼륨 키는 듣지 않았지만 Android가 무엇으로 열었는지 읽지 못했습니다.</string>
+    <string name="sig_xt_refused">이 방법으로는 열리지 않음</string>
+    <string name="sig_xt_refused_note">비트 퍼펙트로 열어 달라는 요청을 Android가 거절했습니다.</string>
+    <string name="sig_xt_silent_note">Android가 요청은 받았지만 소리가 지나가지 않았습니다.</string>
+    <string name="sig_xt_volume">볼륨이 걸리는 길로 나감</string>
+    <string name="sig_xt_volume_note">Android가 보통 출력을 썼거나, 꽂은 기기가 스스로 볼륨을 조절한 것입니다. 어느 쪽인지는 앱이 알 수 없습니다.</string>
+    <string name="sig_xt_other">요청과 다르게 열림</string>
+    <string name="sig_xt_other_note">Android가 요청은 받았지만 다른 형식으로 열었습니다.</string>
+    <string name="sig_xt_likely">비트 퍼펙트로 열린 것으로 보임</string>
+    <string name="sig_xt_likely_note">요청한 그대로 열렸고 볼륨 키가 소리를 바꾸지 않았습니다. 휴대폰 안쪽은 앱이 볼 수 없습니다.</string>
+    <string name="sig_xt_asked">Android의 대답</string>
+    <string name="sig_xt_taken">%1$d개 형식 중 %2$d개 받음</string>
+    <string name="sig_xt_want">요청 %1$s</string>
+    <string name="sig_xt_tone">시험음</string>
+    <string name="sig_xt_tone_whole">끝까지 재생됨</string>
+    <string name="sig_xt_tone_cut">중간에 멈춤</string>
+    <string name="sig_xt_steps">그동안 볼륨 %1$s (최대 %2$d)</string>
+    <string name="sig_xt_back">보통 출력</string>
+    <string name="sig_xt_back_not">되돌리지 못함</string>
+    <string name="sig_xt_back_note">재생하기 전에 USB 기기를 뺐다가 다시 꽂아 주세요.</string>
+    <string name="sig_xt_note">곡은 아직 이 방식으로 재생하지 않습니다. 아래에서 복사하면 시험 결과도 들어갑니다.</string>
 </resources>

@@ -15,6 +15,7 @@ import android.os.Process
 import android.os.SystemClock
 import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundVoice
+import com.oneuibook.siren.next.output.ExactTest
 import com.oneuibook.siren.next.output.HardwareOut
 import com.oneuibook.siren.next.output.WiredLossless
 import com.sun.jna.Native
@@ -153,6 +154,9 @@ object SongOut {
     /** [WiredLossless]: what it goes by may have changed. The output's thread looks, and opens it anew where it did. */
     internal fun recheck(): Unit = synchronized(lock) { again = true; lock.notifyAll() }
 
+    /** [ExactTest] is to have the output's device for a moment: the output, standing still, is let go. False: it runs. */
+    internal fun aside(): Boolean = synchronized(lock) { if (running) false else { if (track != null) rest(); true } }
+
     /** Where Siren itself sends the on-device songs; null: where the phone does. */
     internal fun sentTo(): AudioDeviceInfo? = preferred
 
@@ -230,6 +234,8 @@ object SongOut {
     private fun mode() {
         val hz: Int
         val own: Boolean
+        // (a tone of the signal path page's test is over, and its output with it, before anything is opened for a song)
+        if (synchronized(lock) { running && track == null }) ExactTest.end()
         synchronized(lock) {
             val new = running && track == null
             if (!again && !new) return

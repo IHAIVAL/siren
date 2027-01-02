@@ -18,8 +18,9 @@ import java.util.concurrent.ScheduledExecutorService
  * phone maker's part; what that does with it on the way to the DAC is not seen from here either.
  */
 object HardwareOut {
-    /** How the track was opened. [turn]: which track; [device]: the output Siren itself sends it to, 0 for none; [routed]: where it goes; [wired]: for [WiredLossless]. */
-    data class Ask(val turn: Int, val hz: Int, val session: Int, val device: Int = 0, val saving: Boolean = false, val routed: Int = 0, val wired: Boolean = false)
+    /** How the track was opened. [turn]: which track; [device]: the output Siren itself sends it to, 0 for none; [routed]: where it goes; [wired]: for [WiredLossless]; [encoding]: the songs' tracks are all floats, [ExactTest]'s are not. */
+    data class Ask(val turn: Int, val hz: Int, val session: Int, val device: Int = 0, val saving: Boolean = false, val routed: Int = 0, val wired: Boolean = false,
+                   val encoding: Int = AudioFormat.ENCODING_PCM_FLOAT)
 
     private class Seen(val ask: Ask, val opened: SignalFacts.Opened?, val at: Long)
 
@@ -75,7 +76,7 @@ object HardwareOut {
                 set(b, "SharingMode", SHARING_MODE_SHARED)
                 set(b, "SampleRate", ask.hz)
                 set(b, "ChannelCount", 2)
-                set(b, "Format", FORMAT_PCM_FLOAT)
+                set(b, "Format", FORMATS.entries.firstOrNull { it.value == ask.encoding }?.key ?: return null)
                 // (as the track: the phone may keep an output of its own for either; low latency would be a third)
                 set(b, "PerformanceMode", if (ask.saving) PERFORMANCE_MODE_POWER_SAVING else PERFORMANCE_MODE_NONE)
                 set(b, "Usage", USAGE_MEDIA)
@@ -95,13 +96,7 @@ object HardwareOut {
     }
 
     /** AAudio's format as the rest of the app writes it; 0: one it has no name for. */
-    internal fun encoding(aaudio: Int): Int = when (aaudio) {
-        FORMAT_PCM_I16 -> AudioFormat.ENCODING_PCM_16BIT
-        FORMAT_PCM_FLOAT -> AudioFormat.ENCODING_PCM_FLOAT
-        FORMAT_PCM_I24_PACKED -> AudioFormat.ENCODING_PCM_24BIT_PACKED
-        FORMAT_PCM_I32 -> AudioFormat.ENCODING_PCM_32BIT
-        else -> 0
-    }
+    internal fun encoding(aaudio: Int): Int = FORMATS[aaudio] ?: 0
 
     private const val OK = 0
     private const val DIRECTION_OUTPUT = 0
@@ -110,6 +105,8 @@ object HardwareOut {
     private const val FORMAT_PCM_FLOAT = 2
     private const val FORMAT_PCM_I24_PACKED = 3
     private const val FORMAT_PCM_I32 = 4
+    private val FORMATS = mapOf(FORMAT_PCM_I16 to AudioFormat.ENCODING_PCM_16BIT, FORMAT_PCM_FLOAT to AudioFormat.ENCODING_PCM_FLOAT,
+        FORMAT_PCM_I24_PACKED to AudioFormat.ENCODING_PCM_24BIT_PACKED, FORMAT_PCM_I32 to AudioFormat.ENCODING_PCM_32BIT)
     private const val PERFORMANCE_MODE_NONE = 10
     private const val PERFORMANCE_MODE_POWER_SAVING = 11
     private const val USAGE_MEDIA = 1

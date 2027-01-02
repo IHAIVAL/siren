@@ -5,6 +5,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioTrack
 import android.net.Uri
 import android.os.Looper
+import com.oneuibook.siren.next.output.ExactTest
 import com.oneuibook.siren.next.output.FakeWired
 import com.oneuibook.siren.next.output.HardwareOut
 import com.oneuibook.siren.next.output.SignalFacts
@@ -330,6 +331,39 @@ class SongVoiceTest {
         val first = synchronized(heard) { heard.indexOfFirst { it != 0f } / 2 }
         assertTrue("$first", first in 6_600..6_700)
         assertEquals(v.duration, v.position)
+    }
+
+    /** docs/WIRED_LOSSLESS_PLAN.md 14: the signal path page's tone never sounds under a song, nor does a song go its way. */
+    @Test fun aSongWaitsUntilTheBitPerfectTestIsOver() {
+        val p = wired()
+        val out = object : ExactTest.Out {
+            override fun write(b: ByteBuffer): Int { val n = minOf(b.remaining(), 4096); b.position(b.position() + n); all += n; return n }
+            var all = 0L
+            override fun played() = all / 8
+            override fun routed() = 0
+            override fun opened() = p.held?.let { SignalFacts.Opened(it.hz, it.encoding, 2) }
+            override fun close() { log += "tone closed" }
+        }
+        ExactTest.start(object : ExactTest.Phone {
+            override fun busy() = false
+            override fun song() = false
+            override fun focus(lost: () -> Unit) = true
+            override fun unfocus() { log += "test over" }
+            override fun volume() = 5 to 15
+            override fun open(o: SignalFacts.Offer, device: Int) = out
+        })
+        try {
+            val (v, h) = open(wav("a.wav", 0, 40_000))
+            ExactTest.press(SignalFacts.Wired(0, "USB-C DAC", usb = true, rates = listOf(44_100), encodings = listOf(wide), offers = FakeWired.RHODIUM))
+            until { ExactTest.state.value.stage == ExactTest.Stage.TONE }
+            v.start()
+            until { state.opened != null && state.plain }
+            assertEquals(listOf("force 44100 32 exact", "tone closed", "clear", "test over", "choose 44100", "play 44100", "measure 44100"), log.take(7))
+            assertEquals(ExactTest.Stop.SOUND, ExactTest.state.value.results.single().tone!!.stopped)
+            assertFalse("nothing of it is left on the phone", p.held!!.exact)
+            until { h.ended }
+            assertEquals("the song is heard whole", all(40_000), numbers())
+        } finally { ExactTest.start(null) }
     }
 
     @Test fun thePlaceInTheSongKnowsNothingOfTheSilenceBeforeIt() {

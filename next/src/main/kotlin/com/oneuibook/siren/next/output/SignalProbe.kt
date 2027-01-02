@@ -90,7 +90,7 @@ class SignalProbe(private val app: SirenApp) {
             mixerHz = if (there) runCatching { AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC) }.getOrDefault(0).coerceAtLeast(0) else 0,
             out = SignalFacts.Out(kind, spec?.deviceName?.ifEmpty { null } ?: to?.takeIf { kind != Kind.THIS_PHONE }?.productName?.toString()?.trim() ?: route?.name.orEmpty(),
                 spec?.formatLine(" " + app.getString(com.oneuibook.siren.next.R.string.badge_est)).orEmpty(), to?.id ?: 0),
-            wired = wired, usb = usbAudio(), direct = if (Build.VERSION.SDK_INT >= 33) runCatching { am.getDirectProfilesForAttributes(MUSIC).map { it.toString() } }.getOrNull() else null,
+            wired = wired, usb = usbAudio(), exact = ExactTest.state.value.results, direct = if (Build.VERSION.SDK_INT >= 33) runCatching { am.getDirectProfilesForAttributes(MUSIC).map { it.toString() } }.getOrNull() else null,
             sdk = Build.VERSION.SDK_INT, android = Build.VERSION.RELEASE.orEmpty())
     }
 

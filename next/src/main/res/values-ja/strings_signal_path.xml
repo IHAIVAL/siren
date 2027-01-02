@@ -105,7 +105,7 @@
     <string name="sig_row_takes_note">機器から読み取った値</string>
 
     <string name="sig_copy">結果をコピー</string>
-    <string name="sig_copy_without">この画面は見るだけで、再生、音量、出力は変えません。コピーした内容に曲名やアカウントは含まれませんが、接続したUSB機器の製品名は含まれます。</string>
+    <string name="sig_copy_without">ビットパーフェクトの確認を押したとき以外、再生、音量、出力は変えません。コピーした内容に曲名やアカウントは含まれませんが、接続したUSB機器の製品名は含まれます。</string>
     <string name="sig_note">緑と黄色は、曲、設定、Androidから直接読み取った値です。</string>
 
     <!-- 유선 무손실 (13.3): the switch in Settings > 소리, the quality line's capsule, and what the page says of it -->
@@ -135,4 +135,47 @@
     <string name="sig_wl_asked_note">要求 %1$s。曲と同じレート、ほかのアプリの音が混ざることがあります</string>
     <string name="sig_wired_rates_on_note">%1$sは接続した機器を44.1kHzを含む曲のレートで開けます。有線ロスレスがオンなので、端末内とミュージックサーバーの曲をこのように開きます。</string>
     <string name="sig_wired_rates_on_note_spotify">%1$sは接続した機器を44.1kHzを含む曲のレートで開けます。有線ロスレスがオンなので、端末内とミュージックサーバーの曲、Spotifyロスレスをこのように開きます。</string>
+
+    <!-- the bit-perfect test (14): a quiet tone through an output asked for though the phone does not offer it -->
+    <string name="sig_xt">ビットパーフェクトの確認</string>
+    <string name="sig_xt_ears">先にイヤホンを耳から外してください</string>
+    <string name="sig_xt_ears_note">ビットパーフェクトで開くと、音量キーが効かないことがあります。押すととても小さな音が約2秒鳴ります。その間に音量を下げるキーを押し、音が小さくなるか聞いてください。</string>
+    <string name="sig_xt_play">小さな確認音を再生</string>
+    <string name="sig_xt_stop">停止</string>
+    <string name="sig_xt_opening">開いています</string>
+    <string name="sig_xt_sounds">確認音を再生中。音量を下げるキーを押してください</string>
+    <string name="sig_xt_rest">ほかの形式を無音で確認しています</string>
+    <string name="sig_xt_busy">再生を止めてから押せます</string>
+    <string name="sig_xt_elsewhere">音がこのUSB機器に出ているときだけ押せます</string>
+    <string name="sig_xt_again">ほかの音が鳴っていたため開きませんでした。もう一度押してください</string>
+    <string name="sig_xt_ask">音量キーで確認音の大きさは変わりましたか？</string>
+    <string name="sig_xt_same">そのまま</string>
+    <string name="sig_xt_changed">変わった</string>
+    <string name="sig_xt_nothing">聞こえない</string>
+    <string name="sig_xt_open">まだ分かりません</string>
+    <string name="sig_xt_cut_note">確認音が鳴る前に止まりました。</string>
+    <string name="sig_xt_answer_note">下の質問に答えると結果が表示されます。</string>
+    <string name="sig_xt_nothing_note">音量はそのままで、少し近づけてもう一度押してください。</string>
+    <string name="sig_xt_still_note">音が鳴っている間、端末の音量が動きませんでした。もう一度押して、音量を下げるキーを使ってください。</string>
+    <string name="sig_xt_unread_note">音量キーは効きませんでしたが、Androidが何で開いたかを読み取れませんでした。</string>
+    <string name="sig_xt_refused">この方法では開きません</string>
+    <string name="sig_xt_refused_note">ビットパーフェクトで開く要求をAndroidが拒否しました。</string>
+    <string name="sig_xt_silent_note">Androidは要求を受け付けましたが、音が通りませんでした。</string>
+    <string name="sig_xt_volume">音量が効く経路で出力</string>
+    <string name="sig_xt_volume_note">Androidが通常の出力を使ったか、つないだ機器が自分で音量を変えています。どちらかはアプリには分かりません。</string>
+    <string name="sig_xt_other">要求と違う形で開きました</string>
+    <string name="sig_xt_other_note">Androidは要求を受け付けましたが、別の形式で開きました。</string>
+    <string name="sig_xt_likely">ビットパーフェクトで開いたようです</string>
+    <string name="sig_xt_likely_note">要求どおりに開き、音量キーで音は変わりませんでした。端末の内側はアプリには見えません。</string>
+    <string name="sig_xt_asked">Androidの返事</string>
+    <string name="sig_xt_taken">%1$d形式のうち%2$d形式を受け付け</string>
+    <string name="sig_xt_want">要求 %1$s</string>
+    <string name="sig_xt_tone">確認音</string>
+    <string name="sig_xt_tone_whole">最後まで再生</string>
+    <string name="sig_xt_tone_cut">途中で停止</string>
+    <string name="sig_xt_steps">その間の音量 %1$s（最大%2$d）</string>
+    <string name="sig_xt_back">通常の出力</string>
+    <string name="sig_xt_back_not">戻せませんでした</string>
+    <string name="sig_xt_back_note">再生する前に、USB機器を抜いてもう一度つないでください。</string>
+    <string name="sig_xt_note">曲はまだこの方式で再生しません。下でコピーすると、確認の結果も入ります。</string>
 </resources>

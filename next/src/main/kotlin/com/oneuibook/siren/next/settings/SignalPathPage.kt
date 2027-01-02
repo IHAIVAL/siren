@@ -42,6 +42,7 @@ import com.oneuibook.siren.next.browse.Group
 import com.oneuibook.siren.next.browse.GroupRow
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.output.ExactTest
 import com.oneuibook.siren.next.output.SignalFacts
 import com.oneuibook.siren.next.output.SignalPath
 import com.oneuibook.siren.next.output.SignalPath.Mark
@@ -55,7 +56,8 @@ private const val LOOK_MS = 1000L
 
 /**
  * Settings > 소리 > 신호 경로 확인 (docs/WIRED_LOSSLESS_PLAN.md W1): the sound's way from the song to the output with what
- * was read of each step, what this phone offers for the wired gear plugged in, and all of it to copy. It only reads.
+ * was read of each step, what this phone offers for the wired gear plugged in, and all of it to copy. It only reads; the
+ * one thing that sounds here is the bit-perfect test's tone, on a press ([ExactTestRows]).
  */
 @Composable
 internal fun SignalPathPage() {
@@ -87,9 +89,12 @@ internal fun SignalPathPage() {
     path.wired.forEach { w ->
         Group(if (w.name.isEmpty()) wired else "$wired · ${w.name}") { Steps(listOf(w.head) + w.rows, "signal_wired", joined = false) }
     }
+    ExactTestRows(f)
     Group(null) {
         GroupRow(stringResource(R.string.sig_copy), BIcon.LIST, onClick = {
-            ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Siren signal path", copied(f)))
+            // (the test's results as they are now: an answer given this second is in it)
+            val said = if (SignalProbe.test == null) f.copy(exact = ExactTest.state.value.results) else f
+            ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Siren signal path", copied(said)))
             Toast.makeText(ctx, R.string.copied, Toast.LENGTH_SHORT).show()
         })
     }
@@ -145,7 +150,7 @@ private fun Head(s: SignalPath.Step) {
 
 /** [steps] one under the other; [joined]: the sound goes from one to the next. */
 @Composable
-private fun Steps(steps: List<SignalPath.Step>, tag: String, joined: Boolean = true) {
+internal fun Steps(steps: List<SignalPath.Step>, tag: String, joined: Boolean = true) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp).testTag(tag)) {
         steps.forEachIndexed { i, s ->
             if (i > 0) { if (joined) Connector() else Spacer(Modifier.height(14.dp)) }

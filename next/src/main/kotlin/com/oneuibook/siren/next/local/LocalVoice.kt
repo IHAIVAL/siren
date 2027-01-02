@@ -86,7 +86,7 @@ class LocalVoice private constructor(
         return runCatching { mp.setPreferredDevice(d) }.getOrDefault(false)
     }
 
-    override fun start() { if (ready && !gone) { runCatching { mp.start() }; keepWifi(true) } }
+    override fun start() { if (ready && !gone) { com.oneuibook.siren.next.output.ExactTest.end(); runCatching { mp.start() }; keepWifi(true) } }
     override fun pause() { if (ready && !gone) runCatching { mp.pause() }; keepWifi(false) }
     override fun seekTo(ms: Long) { if (ready && !gone) runCatching { mp.seekTo(ms.toInt()) } }
     override fun setVolume(left: Float, right: Float) {

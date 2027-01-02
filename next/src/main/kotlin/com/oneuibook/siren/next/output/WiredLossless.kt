@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
+import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioMixerAttributes
 import android.os.Build
@@ -84,6 +85,8 @@ object WiredLossless : WiredRules {
         fun offers(device: Int): List<Offer>
         fun chosen(device: Int): Offer?
         fun choose(device: Int, o: Offer): Boolean
+        /** [o] is asked for whether the phone offers it or not ([ExactTest] only). */
+        fun force(device: Int, o: Offer): Boolean
         fun clear(device: Int): Boolean
         /** The USB devices there are, to clean up after a Siren that was ended. */
         fun plugged(): List<Int>
@@ -221,6 +224,18 @@ object WiredLossless : WiredRules {
         }
         if (was != acts) tell()
         return acts
+    }
+
+    /**
+     * [ExactTest] has the USB output to itself for a moment: Siren's own, standing still, is let go and what was asked for
+     * is taken back, as between two songs. Null: something sounds, or there is no such Android. Nothing has to be handed
+     * back here: the next song waits for the test's end and asks anew.
+     */
+    internal fun lend(): Phone? {
+        val p = phone ?: return null
+        if (!SongOut.aside()) return null
+        take(null)
+        return p
     }
 
     private fun ask(w: Want): Boolean {
@@ -364,6 +379,11 @@ object WiredLossless : WiredRules {
         override fun offers(device: Int): List<Offer> = outputs(device).keys.toList()
         override fun chosen(device: Int): Offer? = runCatching { device(device)?.let { am.getPreferredMixerAttributes(SongOut.MUSIC, it) }?.let(SignalProbe::offer) }.getOrNull()
         override fun choose(device: Int, o: Offer): Boolean = runCatching { am.setPreferredMixerAttributes(SongOut.MUSIC, device(device)!!, outputs(device).getValue(o)) }.getOrDefault(false)
+        override fun force(device: Int, o: Offer): Boolean {
+            val f = AudioFormat.Builder().setEncoding(o.encoding).setSampleRate(o.hz).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
+            val how = if (o.exact) AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT else AudioMixerAttributes.MIXER_BEHAVIOR_DEFAULT
+            return device(device)?.let { am.setPreferredMixerAttributes(SongOut.MUSIC, it, AudioMixerAttributes.Builder(f).setMixerBehavior(how).build()) } ?: false
+        }
         override fun clear(device: Int): Boolean = runCatching { am.clearPreferredMixerAttributes(SongOut.MUSIC, device(device)!!) }.getOrDefault(false)
 
         override fun watch(moved: () -> Unit, chosen: (Int) -> Unit) {

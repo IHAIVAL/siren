@@ -544,6 +544,7 @@ class SirenApp : Application() {
         val wired = com.oneuibook.siren.next.output.WiredLossless
         local.wired = wired
         wired.start(this, prefs, here = { wired.own(store.value) }, changed = { soundAgain() })
+        com.oneuibook.siren.next.output.ExactTest.start(this)
         scope.launch { combine(store.state, pipe.plays) { s, _ -> wired.own(s) }.distinctUntilChanged().collect { wired.look() } }
         // (before the web player's page is made, which then need not be)
         soloist?.let { phone -> dormant.whenAwake { phone.begin() } }

@@ -17,6 +17,8 @@ internal class FakeWired(@Volatile var usb: Int? = 7, @Volatile var offers: List
     /** It takes what it is asked for. */
     @Volatile var takes = true
     @Volatile var held: Offer? = null
+    /** What it says to an output it does not offer ([ExactTest]). */
+    @Volatile var forced: (Offer) -> Boolean = { true }
     private var told: (Int) -> Unit = {}
     var moved: () -> Unit = {}
 
@@ -24,6 +26,7 @@ internal class FakeWired(@Volatile var usb: Int? = 7, @Volatile var offers: List
     override fun offers(device: Int) = offers
     override fun chosen(device: Int) = held
     override fun choose(device: Int, o: Offer): Boolean { log += "choose ${o.hz}"; if (takes) held = o; return takes }
+    override fun force(device: Int, o: Offer): Boolean { log += "force ${o.hz} ${SignalPath.bits(o.encoding)}${if (o.exact) " exact" else ""}"; return forced(o).also { if (it) held = o } }
     override fun clear(device: Int): Boolean { log += "clear"; held = null; return true }
     override fun plugged() = listOfNotNull(usb)
     override fun watch(moved: () -> Unit, chosen: (Int) -> Unit) { this.moved = moved; told = chosen }

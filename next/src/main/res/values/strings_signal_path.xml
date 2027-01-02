@@ -105,7 +105,7 @@
     <string name="sig_row_takes_note">As read from the device</string>
 
     <string name="sig_copy">Copy the result</string>
-    <string name="sig_copy_without">This page only looks: it does not change playback, volume or output. What you copy leaves out song names and accounts; it does hold the product name of the USB device.</string>
+    <string name="sig_copy_without">Apart from the bit-perfect test, which only runs when you press it, this page does not change playback, volume or output. What you copy leaves out song names and accounts; it does hold the product name of the USB device.</string>
     <string name="sig_note">Green and yellow are read from the song, the settings and Android.</string>
 
     <!-- 유선 무손실 (13.3): the switch in Settings > 소리, the quality line's capsule, and what the page says of it -->
@@ -135,4 +135,47 @@
     <string name="sig_wl_asked_note">Asked %1$s. The song\'s own rate, other apps\' sound may be mixed in</string>
     <string name="sig_wired_rates_on_note">%1$s can open this device at a song\'s own rate, 44.1kHz included. Wired lossless is on, so songs on this device and your music servers are opened this way.</string>
     <string name="sig_wired_rates_on_note_spotify">%1$s can open this device at a song\'s own rate, 44.1kHz included. Wired lossless is on, so songs on this device and your music servers, and Spotify lossless, are opened this way.</string>
+
+    <!-- the bit-perfect test (14): a quiet tone through an output asked for though the phone does not offer it -->
+    <string name="sig_xt">Bit-perfect test</string>
+    <string name="sig_xt_ears">Take your headphones off first</string>
+    <string name="sig_xt_ears_note">If the output opens bit-perfect, the volume keys may do nothing. A very quiet tone plays for about 2 seconds: press volume down meanwhile and listen whether it gets quieter.</string>
+    <string name="sig_xt_play">Play the quiet tone</string>
+    <string name="sig_xt_stop">Stop</string>
+    <string name="sig_xt_opening">Opening</string>
+    <string name="sig_xt_sounds">Tone playing. Press volume down</string>
+    <string name="sig_xt_rest">Checking other formats without sound</string>
+    <string name="sig_xt_busy">Stop playback first, then press</string>
+    <string name="sig_xt_elsewhere">Only while sound goes to this USB device</string>
+    <string name="sig_xt_again">Something was playing, so it was not opened. Press again</string>
+    <string name="sig_xt_ask">Did the volume keys change how loud the tone was?</string>
+    <string name="sig_xt_same">No change</string>
+    <string name="sig_xt_changed">Changed</string>
+    <string name="sig_xt_nothing">Heard nothing</string>
+    <string name="sig_xt_open">Not known yet</string>
+    <string name="sig_xt_cut_note">The test stopped before the tone was over.</string>
+    <string name="sig_xt_answer_note">Answer the question below and the result appears here.</string>
+    <string name="sig_xt_nothing_note">Leave the volume as it is, listen a little closer and press again.</string>
+    <string name="sig_xt_still_note">The phone\'s volume did not move while the tone played. Press again and use the volume down key.</string>
+    <string name="sig_xt_unread_note">The volume keys changed nothing, but what Android opened could not be read.</string>
+    <string name="sig_xt_refused">Does not open this way</string>
+    <string name="sig_xt_refused_note">Android refused the request for a bit-perfect output.</string>
+    <string name="sig_xt_silent_note">Android took the request, but no sound went through.</string>
+    <string name="sig_xt_volume">The volume still counts</string>
+    <string name="sig_xt_volume_note">Either Android used its ordinary output, or the device itself changes the volume. The app cannot tell which.</string>
+    <string name="sig_xt_other">Opened differently</string>
+    <string name="sig_xt_other_note">Android took the request but opened another format.</string>
+    <string name="sig_xt_likely">Looks opened as bit-perfect</string>
+    <string name="sig_xt_likely_note">It opened just as asked and the volume keys did not change the sound. The app cannot see inside the phone.</string>
+    <string name="sig_xt_asked">Android\'s answer</string>
+    <string name="sig_xt_taken">%1$d formats asked for, %2$d accepted</string>
+    <string name="sig_xt_want">Asked for %1$s</string>
+    <string name="sig_xt_tone">Tone</string>
+    <string name="sig_xt_tone_whole">Played to the end</string>
+    <string name="sig_xt_tone_cut">Stopped early</string>
+    <string name="sig_xt_steps">Volume %1$s of %2$d meanwhile</string>
+    <string name="sig_xt_back">Ordinary output</string>
+    <string name="sig_xt_back_not">Not back yet</string>
+    <string name="sig_xt_back_note">Unplug the USB device and plug it in again before you play anything.</string>
+    <string name="sig_xt_note">Songs do not use this output yet. What you copy below holds the result.</string>
 </resources>
