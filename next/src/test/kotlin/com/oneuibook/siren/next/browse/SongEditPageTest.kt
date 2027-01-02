@@ -84,6 +84,35 @@ class SongEditPageTest : SongEditRig("SONG_EDIT_SHOTS", "song_edit") {
         assertEquals("a tap plays again", listOf(1), played)
     }
 
+    /** A key of a keyboard; Robolectric has no one to take the window out of its touch mode. */
+    private fun key(code: Int, meta: Int = 0) {
+        val root = View::class.java.getMethod("getViewRootImpl").invoke(act!!.window.decorView)!!
+        root.javaClass.getDeclaredMethod("ensureTouchModeLocally", Boolean::class.javaPrimitiveType).apply { isAccessible = true }.invoke(root, false)
+        for (a in 0..1) act!!.dispatchKeyEvent(android.view.KeyEvent(0, SystemClock.uptimeMillis(), a, code, 0, meta, 7, 0, 0, android.view.InputDevice.SOURCE_KEYBOARD))
+        settle()
+    }
+    private val alt = android.view.KeyEvent.META_ALT_ON or android.view.KeyEvent.META_ALT_LEFT_ON
+    private fun focus(n: SemanticsNode) { key(android.view.KeyEvent.KEYCODE_SHIFT_LEFT); n.config[androidx.compose.ui.semantics.SemanticsActions.RequestFocus].action!!.invoke(); settle() }
+    private fun focused(words: List<String>) = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }?.let { n -> all(n).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.firstOrNull { it in words } }
+
+    /** Alt with Up or Down moves the row the keyboard is at, and all that is picked with it. */
+    @Test fun aKeyMovesThem() {
+        Keys.here = true
+        try {
+            open("se_keys", 8)
+            edit()
+            val down = android.view.KeyEvent.KEYCODE_DPAD_DOWN; val up = android.view.KeyEvent.KEYCODE_DPAD_UP
+            val titles = (1..8).map { "곡 $it" }
+            fun at(n: Int) = nodes().last { it.config.getOrNull(SemanticsActions.RequestFocus) != null && "곡 $n" in textsOf(all(it)) }
+            focus(at(2)); assertEquals("곡 2", focused(titles))
+            key(down, alt); key(down, alt)
+            assertEquals(listOf(1, 3, 4, 2, 5, 6, 7, 8), order()); assertEquals("곡 2", focused(titles))
+            key(android.view.KeyEvent.KEYCODE_ENTER); tap(row(4))
+            assertEquals(listOf(2, 4), picked().sorted())
+            key(up, alt); assertEquals("both", listOf(1, 4, 2, 3, 5, 6, 7, 8), order())
+        } finally { Keys.here = false }
+    }
+
     @Test fun aRowIsDrawnByItsHandleAndTakesWhatIsPickedAlong() {
         open("se_drag", 12)
         edit(first = 3)
