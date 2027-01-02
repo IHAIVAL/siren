@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
@@ -775,12 +774,12 @@ private fun Label(text: String, item: () -> PlateauRows.Item, color: () -> Color
         alpha = item().alpha * (words?.seen ?: 1f)
         translationY = (words?.off ?: 0f) * density
     }
-        .then(if (onTap != null && takes && goes == 0) Modifier.tap(onTap) else if (onTap != null && takes) stringResource(goes).let { said -> Modifier.semantics { onClick(said) { onTap(); true } } } else Modifier)
+        .then(if (onTap != null && takes && goes == 0) Modifier.tap(onTap) else if (onTap != null && takes) stringResource(goes).let { said -> Modifier.semantics { onClick(said) { onTap(); true } }.tap(onTap) } else Modifier)
         .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
     val sp by live { item().textSp }
     val style = TextStyle(fontSize = sp.sp, fontWeight = weight, shadow = shadow, textAlign = align)
-    // (a screen reader has the text itself)
-    @Composable fun Touch(textW: () -> Float) { if (onTap != null && takes && goes != 0) Box(Modifier.goes { touch(textW()) }.clearAndSetSemantics { }.tap(onTap)) }
+    // (a finger's alone: a screen reader and the keyboard have the text itself)
+    @Composable fun Touch(textW: () -> Float) { if (onTap != null && takes && goes != 0) { val go by androidx.compose.runtime.rememberUpdatedState(onTap); Box(Modifier.goes { touch(textW()) }.pointerInput(Unit) { detectTapGestures { go() } }) } }
     if (flow) {
         // (user 12-13 "제목 길때 스크롤이 없네": the line's whole width against its row's; one that fits is drawn as before)
         val d = density()
