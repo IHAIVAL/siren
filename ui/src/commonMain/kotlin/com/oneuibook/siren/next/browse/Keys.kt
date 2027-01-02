@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -201,6 +202,7 @@ internal fun Modifier.keysInto(flow: PageFlow, me: Shown): Modifier {
  * What the keyboard gets to on a page is brought clear of the page's head ([top] px from its top) and of the bars at its foot
  * ([foot]), which lie over its list. Its rows of cards, as wide as the list, go by what Compose does.
  */
+@OptIn(ExperimentalFoundationApi::class) // (so to the PC's Compose, no longer to the phone's)
 @Composable
 internal fun KeysClear(state: LazyListState, top: () -> Float, foot: () -> Float, content: @Composable () -> Unit) {
     if (!Keys.here) return content()
